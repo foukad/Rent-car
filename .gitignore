@@ -1,0 +1,24 @@
+# Java / Maven
+backend/target/
+*.class
+*.log
+# Flutter / Dart
+mobile/build/
+mobile/.dart_tool/
+mobile/.flutter-plugins*
+mobile/.pub-cache/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/key.properties
+mobile/ios/Pods/
+mobile/ios/Flutter/Generated.xcconfig
+*.jks
+*.keystore
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# Secrets
+.env
+*.env

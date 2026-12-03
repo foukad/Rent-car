@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${client.id} ? 'Modifier le client' : 'Nouveau client')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: menu('clients')}"></header>
+<main>
+    <h1 th:text="${client.id} ? 'Modifier le client' : 'Nouveau client'"></h1>
+    <p class="sous-titre">Les champs marqués * sont obligatoires.</p>
+    <div th:replace="~{fragments/layout :: alertes}"></div>
+    <form class="carte" th:action="@{/clients}" th:object="${client}" method="post">
+        <input type="hidden" th:field="*{id}">
+        <div class="form-grille">
+            <div>
+                <label for="nom">Nom *</label>
+                <input th:field="*{nom}" required>
+                <div class="champ-erreur" th:errors="*{nom}"></div>
+            </div>
+            <div>
+                <label for="prenom">Prénom *</label>
+                <input th:field="*{prenom}" required>
+                <div class="champ-erreur" th:errors="*{prenom}"></div>
+            </div>
+            <div>
+                <label for="email">E-mail *</label>
+                <input type="email" th:field="*{email}" required>
+                <div class="champ-erreur" th:errors="*{email}"></div>
+            </div>
+            <div>
+                <label for="telephone">Téléphone *</label>
+                <input th:field="*{telephone}" required>
+                <div class="champ-erreur" th:errors="*{telephone}"></div>
+            </div>
+            <div>
+                <label for="dateNaissance">Date de naissance</label>
+                <input type="date" th:field="*{dateNaissance}">
+                <div class="champ-erreur" th:errors="*{dateNaissance}"></div>
+            </div>
+            <div>
+                <label for="adresse">Adresse</label>
+                <input th:field="*{adresse}">
+                <div class="champ-erreur" th:errors="*{adresse}"></div>
+            </div>
+            <div>
+                <label for="numeroPermis">N° de permis *</label>
+                <input th:field="*{numeroPermis}" required>
+                <div class="champ-erreur" th:errors="*{numeroPermis}"></div>
+            </div>
+            <div>
+                <label for="datePermis">Date d'obtention du permis *</label>
+                <input type="date" th:field="*{datePermis}" required>
+                <div class="champ-erreur" th:errors="*{datePermis}"></div>
+            </div>
+        </div>
+        <div class="actions" style="margin-top: 20px">
+            <button class="btn" type="submit">Enregistrer</button>
+            <a class="btn secondaire" th:href="${client.id} ? @{/clients/{id}(id=${client.id})} : @{/clients}">Annuler</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

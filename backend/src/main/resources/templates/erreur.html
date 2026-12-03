@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Introuvable')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: menu('')}"></header>
+<main>
+    <div class="carte">
+        <h1>Introuvable</h1>
+        <p th:text="${message}">Cette ressource n'existe pas.</p>
+        <a class="btn secondaire" th:href="@{/}">Retour au tableau de bord</a>
+    </div>
+</main>
+</body>
+</html>

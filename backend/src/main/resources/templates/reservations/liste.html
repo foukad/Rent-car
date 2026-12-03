@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Réservations')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: menu('reservations')}"></header>
+<main>
+    <div class="entete">
+        <div>
+            <h1>Réservations et contrats</h1>
+            <p class="sous-titre" th:text="${#lists.size(reservations)} + ' dossier(s)'"></p>
+        </div>
+        <a class="btn" th:href="@{/reservations/nouvelle}">+ Nouvelle réservation</a>
+    </div>
+    <div th:replace="~{fragments/layout :: alertes}"></div>
+    <div class="filtres">
+        <a th:href="@{/reservations}" th:classappend="${statutFiltre == null} ? 'actif'">Toutes</a>
+        <a th:each="s : ${statuts}" th:href="@{/reservations(statut=${s})}" th:text="${s.libelle}"
+           th:classappend="${statutFiltre == s} ? 'actif'"></a>
+    </div>
+    <div class="carte">
+        <div th:fragment="tableau(reservations)" class="table-wrap">
+            <p class="vide" th:if="${#lists.isEmpty(reservations)}">Aucune réservation.</p>
+            <table th:unless="${#lists.isEmpty(reservations)}">
+                <tr><th>Référence</th><th>Client</th><th>Véhicule</th><th>Du</th><th>Au</th><th class="num">Montant</th><th>Statut</th></tr>
+                <tr th:each="r : ${reservations}">
+                    <td><a th:href="@{/reservations/{id}(id=${r.id})}" th:text="${r.reference}"></a></td>
+                    <td><a th:href="@{/clients/{id}(id=${r.client.id})}" th:text="${r.client.nomComplet}"></a></td>
+                    <td><a th:href="@{/vehicules/{id}(id=${r.vehicule.id})}" th:text="${r.vehicule.marque + ' ' + r.vehicule.modele}"></a></td>
+                    <td th:text="${#temporals.format(r.dateDebut, 'dd/MM/yyyy')}"></td>
+                    <td th:text="${#temporals.format(r.dateFin, 'dd/MM/yyyy')}"></td>
+                    <td class="num" th:text="${#numbers.formatDecimal(r.montantTotal, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></td>
+                    <td>
+                        <span class="badge" th:classappend="${r.statut.name()}" th:text="${r.statut.libelle}"></span>
+                        <span class="badge retard" th:if="${r.enRetard}">Retard</span>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

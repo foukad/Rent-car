@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Tableau de bord')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: menu('tdb')}"></header>
+<main>
+    <div class="entete">
+        <div>
+            <h1>Tableau de bord</h1>
+            <p class="sous-titre" th:text="${dateDuJour}"></p>
+        </div>
+        <a class="btn" th:href="@{/reservations/nouvelle}">+ Nouvelle réservation</a>
+    </div>
+    <div th:replace="~{fragments/layout :: alertes}"></div>
+
+    <div class="grille">
+        <div class="kpi"><div class="valeur" th:text="${tdb.vehiculesDisponibles} + ' / ' + ${tdb.vehiculesTotal}"></div><div class="libelle">Véhicules disponibles</div></div>
+        <div class="kpi"><div class="valeur" th:text="${tdb.locationsEnCours}"></div><div class="libelle">Locations en cours</div></div>
+        <div class="kpi"><div class="valeur" th:text="${tdb.reservationsAVenir}"></div><div class="libelle">Réservations à venir</div></div>
+        <div class="kpi"><div class="valeur" th:text="${tdb.tauxOccupation} + ' %'"></div><div class="libelle">Taux d'occupation de la flotte</div></div>
+        <div class="kpi"><div class="valeur" th:text="${#numbers.formatDecimal(tdb.chiffreAffairesMois, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></div><div class="libelle">Encaissé ce mois-ci</div></div>
+        <div class="kpi"><div class="valeur" th:text="${tdb.vehiculesMaintenance}"></div><div class="libelle">En maintenance</div></div>
+    </div>
+
+    <div class="grille-2">
+        <section class="carte">
+            <h2>Départs du jour</h2>
+            <p class="vide" th:if="${#lists.isEmpty(tdb.departsDuJour)}">Aucun départ prévu aujourd'hui.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(tdb.departsDuJour)}">
+                <table>
+                    <tr><th>Réf.</th><th>Client</th><th>Véhicule</th><th></th></tr>
+                    <tr th:each="r : ${tdb.departsDuJour}">
+                        <td><a th:href="@{/reservations/{id}(id=${r.id})}" th:text="${r.reference}"></a></td>
+                        <td th:text="${r.client.nomComplet}"></td>
+                        <td th:text="${r.vehicule.marque + ' ' + r.vehicule.modele}"></td>
+                        <td>
+                            <form class="inline" th:action="@{/reservations/{id}/depart(id=${r.id})}" method="post">
+                                <button class="btn petit">Remettre les clés</button>
+                            </form>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </section>
+        <section class="carte">
+            <h2>Retours attendus</h2>
+            <p class="vide" th:if="${#lists.isEmpty(tdb.retoursAttendus)}">Aucun retour attendu aujourd'hui.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(tdb.retoursAttendus)}">
+                <table>
+                    <tr><th>Réf.</th><th>Client</th><th>Véhicule</th><th>Fin prévue</th></tr>
+                    <tr th:each="r : ${tdb.retoursAttendus}">
+                        <td><a th:href="@{/reservations/{id}(id=${r.id})}" th:text="${r.reference}"></a></td>
+                        <td th:text="${r.client.nomComplet}"></td>
+                        <td th:text="${r.vehicule.marque + ' ' + r.vehicule.modele}"></td>
+                        <td>
+                            <span th:text="${#temporals.format(r.dateFin, 'dd/MM/yyyy')}"></span>
+                            <span class="badge retard" th:if="${r.enRetard}">En retard</span>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

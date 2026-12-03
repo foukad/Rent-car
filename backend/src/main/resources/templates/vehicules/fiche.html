@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${vehicule.immatriculation})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: menu('vehicules')}"></header>
+<main>
+    <div class="entete">
+        <div>
+            <h1 th:text="${vehicule.marque + ' ' + vehicule.modele}"></h1>
+            <p class="sous-titre">
+                <span th:text="${vehicule.immatriculation}"></span> ·
+                <span class="badge" th:classappend="${vehicule.statut.name()}" th:text="${vehicule.statut.libelle}"></span>
+            </p>
+        </div>
+        <div class="actions">
+            <a class="btn" th:if="${vehicule.statut.name() == 'DISPONIBLE' or vehicule.statut.name() == 'LOUE'}"
+               th:href="@{/reservations/nouvelle(type=${vehicule.type})}">Réserver</a>
+            <a class="btn secondaire" th:href="@{/vehicules/{id}/modifier(id=${vehicule.id})}">Modifier</a>
+            <form class="inline" th:action="@{/vehicules/{id}/supprimer(id=${vehicule.id})}" method="post"
+                  onsubmit="return confirm('Retirer ce véhicule de la flotte ? S\'il a un historique, il passera hors service.');">
+                <button class="btn danger">Retirer</button>
+            </form>
+        </div>
+    </div>
+    <div th:replace="~{fragments/layout :: alertes}"></div>
+    <div class="grille-2">
+        <section class="carte">
+            <h2>Caractéristiques</h2>
+            <dl class="details">
+                <dt>Type</dt><dd th:text="${vehicule.type.libelle}"></dd>
+                <dt>Carburant</dt><dd th:text="${vehicule.carburant.libelle}"></dd>
+                <dt>Places</dt><dd th:text="${vehicule.places} ?: '—'"></dd>
+                <dt>Volume utile</dt><dd th:text="${vehicule.volumeM3 != null} ? ${vehicule.volumeM3} + ' m³' : '—'"></dd>
+                <dt>Kilométrage</dt><dd th:text="${#numbers.formatInteger(vehicule.kilometrage, 1, 'WHITESPACE')} + ' km'"></dd>
+            </dl>
+        </section>
+        <section class="carte">
+            <h2>Tarification</h2>
+            <dl class="details">
+                <dt>Tarif journalier</dt><dd th:text="${#numbers.formatDecimal(vehicule.tarifJournalier, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
+                <dt>Caution</dt><dd th:text="${#numbers.formatDecimal(vehicule.caution, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
+            </dl>
+        </section>
+    </div>
+    <section class="carte">
+        <h2>Historique des locations</h2>
+        <div th:replace="~{reservations/liste :: tableau(${reservations})}"></div>
+    </section>
+</main>
+</body>
+</html>

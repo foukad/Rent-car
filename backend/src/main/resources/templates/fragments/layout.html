@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(titre)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${titre} + ' · Location Véhicules'">Location Véhicules</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:fragment="menu(actif)" class="top">
+    <div class="inner">
+        <a class="brand" th:href="@{/}">🚐 Location Véhicules</a>
+        <nav>
+            <a th:href="@{/}" th:classappend="${actif == 'tdb'} ? 'actif'">Tableau de bord</a>
+            <a th:href="@{/reservations}" th:classappend="${actif == 'reservations'} ? 'actif'">Réservations</a>
+            <a th:href="@{/vehicules}" th:classappend="${actif == 'vehicules'} ? 'actif'">Véhicules</a>
+            <a th:href="@{/clients}" th:classappend="${actif == 'clients'} ? 'actif'">Clients</a>
+            <form class="inline" th:action="@{/logout}" method="post">
+                <button type="submit" class="lien-deconnexion">Déconnexion</button>
+            </form>
+        </nav>
+    </div>
+</header>
+<div th:fragment="alertes">
+    <div class="alerte succes" th:if="${succes}" th:text="${succes}"></div>
+    <div class="alerte erreur" th:if="${erreur}" th:text="${erreur}"></div>
+</div>
+</body>
+</html>

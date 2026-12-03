@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Véhicules')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: menu('vehicules')}"></header>
+<main>
+    <div class="entete">
+        <div>
+            <h1>Flotte</h1>
+            <p class="sous-titre" th:text="${#lists.size(vehicules)} + ' véhicule(s)'"></p>
+        </div>
+        <a class="btn" th:href="@{/vehicules/nouveau}">+ Ajouter un véhicule</a>
+    </div>
+    <div th:replace="~{fragments/layout :: alertes}"></div>
+    <div class="carte table-wrap">
+        <p class="vide" th:if="${#lists.isEmpty(vehicules)}">Aucun véhicule pour le moment.</p>
+        <table th:unless="${#lists.isEmpty(vehicules)}">
+            <tr>
+                <th>Immatriculation</th><th>Véhicule</th><th>Type</th><th>Carburant</th>
+                <th class="num">Kilométrage</th><th class="num">Tarif / jour</th><th class="num">Caution</th><th>Statut</th>
+            </tr>
+            <tr th:each="v : ${vehicules}">
+                <td><a th:href="@{/vehicules/{id}(id=${v.id})}" th:text="${v.immatriculation}"></a></td>
+                <td th:text="${v.marque + ' ' + v.modele}"></td>
+                <td>
+                    <span th:text="${v.type.libelle}"></span>
+                    <span class="muted" th:if="${v.volumeM3 != null}" th:text="'· ' + ${v.volumeM3} + ' m³'"></span>
+                </td>
+                <td th:text="${v.carburant.libelle}"></td>
+                <td class="num" th:text="${#numbers.formatInteger(v.kilometrage, 1, 'WHITESPACE')} + ' km'"></td>
+                <td class="num" th:text="${#numbers.formatDecimal(v.tarifJournalier, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></td>
+                <td class="num" th:text="${#numbers.formatDecimal(v.caution, 1, 'WHITESPACE', 0, 'COMMA')} + ' €'"></td>
+                <td><span class="badge" th:classappend="${v.statut.name()}" th:text="${v.statut.libelle}"></span></td>
+            </tr>
+        </table>
+    </div>
+</main>
+</body>
+</html>

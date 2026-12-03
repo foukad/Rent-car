@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Nouvelle réservation')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: menu('reservations')}"></header>
+<main>
+    <h1>Nouvelle réservation</h1>
+    <p class="sous-titre">1. Choisissez la période · 2. Choisissez un véhicule libre et le client.</p>
+    <div th:replace="~{fragments/layout :: alertes}"></div>
+
+    <form class="carte" method="get" th:action="@{/reservations/nouvelle}">
+        <input type="hidden" name="clientId" th:value="${clientId}">
+        <div class="form-grille">
+            <div>
+                <label for="debut">Date de départ</label>
+                <input type="date" id="debut" name="debut" th:value="${debut}" required>
+            </div>
+            <div>
+                <label for="fin">Date de retour</label>
+                <input type="date" id="fin" name="fin" th:value="${fin}" required>
+            </div>
+            <div>
+                <label for="type">Type de véhicule</label>
+                <select id="type" name="type">
+                    <option value="">Tous</option>
+                    <option th:each="t : ${types}" th:value="${t}" th:text="${t.libelle}" th:selected="${t == type}"></option>
+                </select>
+            </div>
+            <div style="align-self: end">
+                <button class="btn secondaire" type="submit">Voir les véhicules disponibles</button>
+            </div>
+        </div>
+    </form>
+
+    <form class="carte" th:if="${recherche}" method="post" th:action="@{/reservations}">
+        <input type="hidden" name="dateDebut" th:value="${debut}">
+        <input type="hidden" name="dateFin" th:value="${fin}">
+        <h2>
+            Véhicules libres du <span th:text="${#temporals.format(debut, 'dd/MM/yyyy')}"></span>
+            au <span th:text="${#temporals.format(fin, 'dd/MM/yyyy')}"></span>
+        </h2>
+        <p class="vide" th:if="${#lists.isEmpty(vehicules)}">Aucun véhicule disponible sur cette période.</p>
+        <div class="vehicule-choix" th:unless="${#lists.isEmpty(vehicules)}">
+            <label th:each="v : ${vehicules}">
+                <input type="radio" name="vehiculeId" th:value="${v.id}" th:checked="${v.id == vehiculeId}" required>
+                <span>
+                    <strong th:text="${v.marque + ' ' + v.modele}"></strong><br>
+                    <span class="muted" th:text="${v.immatriculation} + ' · ' + ${v.type.libelle} + ' · ' + ${v.carburant.libelle}"></span><br>
+                    <span th:text="${#numbers.formatDecimal(v.tarifJournalier, 1, 'WHITESPACE', 2, 'COMMA')} + ' € / jour'"></span>
+                    <span class="muted" th:text="'· caution ' + ${#numbers.formatDecimal(v.caution, 1, 'WHITESPACE', 0, 'COMMA')} + ' €'"></span>
+                </span>
+            </label>
+        </div>
+        <div class="form-grille" style="margin-top: 20px" th:unless="${#lists.isEmpty(vehicules)}">
+            <div>
+                <label for="clientId">Client</label>
+                <select id="clientId" name="clientId" required>
+                    <option value="">— Choisir un client —</option>
+                    <option th:each="c : ${clients}" th:value="${c.id}" th:selected="${c.id == clientId}"
+                            th:text="${c.nom + ' ' + c.prenom + ' (' + c.numeroPermis + ')'}"></option>
+                </select>
+                <a th:href="@{/clients/nouveau}" style="font-size: 13px">Client absent ? Le créer</a>
+            </div>
+            <div>
+                <label for="notes">Notes</label>
+                <input id="notes" name="notes" maxlength="1000">
+            </div>
+        </div>
+        <div class="actions" style="margin-top: 20px" th:unless="${#lists.isEmpty(vehicules)}">
+            <button class="btn" type="submit">Confirmer la réservation</button>
+        </div>
+    </form>
+</main>
+</body>
+</html>

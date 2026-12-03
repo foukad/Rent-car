@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${client.nomComplet})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: menu('clients')}"></header>
+<main>
+    <div class="entete">
+        <div>
+            <h1 th:text="${client.nomComplet}"></h1>
+            <p class="sous-titre" th:text="${client.email}"></p>
+        </div>
+        <div class="actions">
+            <a class="btn" th:href="@{/reservations/nouvelle(clientId=${client.id})}">Nouvelle réservation</a>
+            <a class="btn secondaire" th:href="@{/clients/{id}/modifier(id=${client.id})}">Modifier</a>
+            <form class="inline" th:action="@{/clients/{id}/supprimer(id=${client.id})}" method="post"
+                  onsubmit="return confirm('Supprimer ce client ?');">
+                <button class="btn danger">Supprimer</button>
+            </form>
+        </div>
+    </div>
+    <div th:replace="~{fragments/layout :: alertes}"></div>
+    <section class="carte">
+        <h2>Coordonnées et permis</h2>
+        <dl class="details">
+            <dt>Téléphone</dt><dd th:text="${client.telephone}"></dd>
+            <dt>Adresse</dt><dd th:text="${client.adresse} ?: '—'"></dd>
+            <dt>Date de naissance</dt><dd th:text="${client.dateNaissance} ? ${#temporals.format(client.dateNaissance, 'dd/MM/yyyy')} : '—'"></dd>
+            <dt>N° de permis</dt><dd th:text="${client.numeroPermis}"></dd>
+            <dt>Permis obtenu le</dt><dd th:text="${#temporals.format(client.datePermis, 'dd/MM/yyyy')}"></dd>
+        </dl>
+    </section>
+    <section class="carte">
+        <h2>Historique des locations</h2>
+        <div th:replace="~{reservations/liste :: tableau(${reservations})}"></div>
+    </section>
+</main>
+</body>
+</html>
