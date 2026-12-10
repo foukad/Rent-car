@@ -65,11 +65,15 @@ enum TypePaiement {
   acompte('ACOMPTE', 'Acompte'),
   solde('SOLDE', 'Solde'),
   caution('CAUTION', 'Dépôt de caution'),
-  restitutionCaution('RESTITUTION_CAUTION', 'Restitution de caution');
+  restitutionCaution('RESTITUTION_CAUTION', 'Restitution de caution'),
+  retenueCaution('RETENUE_CAUTION', 'Retenue sur caution');
 
   const TypePaiement(this.code, this.libelle);
   final String code;
   final String libelle;
+
+  /// Types qu'on peut enregistrer à la main (la retenue passe par la régularisation de l'empreinte).
+  static const saisissables = [acompte, solde, caution, restitutionCaution];
 
   static TypePaiement de(String code) => values.firstWhere((t) => t.code == code);
 }
@@ -192,6 +196,12 @@ class Reservation {
     this.etatRetour,
     this.notes,
     this.paiements = const [],
+    this.fraisCarburant = 0,
+    this.statutCaution,
+    this.cautionPreautorisee = 0,
+    this.retenueCautionProposee = 0,
+    this.etatsDesLieux = const [],
+    this.transactions = const [],
   });
 
   final int id;
@@ -220,6 +230,18 @@ class Reservation {
   final String? etatRetour;
   final String? notes;
   final List<Paiement> paiements;
+  final double fraisCarburant;
+
+  /// Statut de la pré-autorisation de caution (empreinte bancaire), ou `null` s'il n'y en a pas.
+  final StatutTransaction? statutCaution;
+  final double cautionPreautorisee;
+  final double retenueCautionProposee;
+  final List<EtatDesLieux> etatsDesLieux;
+  final List<TransactionEnLigne> transactions;
+
+  EtatDesLieux? etatDesLieux(MomentEdl moment) => etatsDesLieux.where((e) => e.moment == moment).firstOrNull;
+
+  bool get cautionAutorisee => statutCaution == StatutTransaction.autorisee;
 
   int get jours {
     final n = dateFin.difference(dateDebut).inDays;
@@ -260,6 +282,258 @@ class Reservation {
     paiements: ((j['paiements'] as List?) ?? const [])
         .map((p) => Paiement.fromJson(p as Map<String, dynamic>))
         .toList(),
+    fraisCarburant: _num(j['fraisCarburant']),
+    statutCaution: j['statutCaution'] == null ? null : StatutTransaction.de(j['statutCaution'] as String),
+    cautionPreautorisee: _num(j['cautionPreautorisee']),
+    retenueCautionProposee: _num(j['retenueCautionProposee']),
+    etatsDesLieux: ((j['etatsDesLieux'] as List?) ?? const [])
+        .map((e) => EtatDesLieux.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    transactions: ((j['transactions'] as List?) ?? const [])
+        .map((t) => TransactionEnLigne.fromJson(t as Map<String, dynamic>))
+        .toList(),
+  );
+}
+
+// ---------------------------------------------------------------- États des lieux
+
+enum MomentEdl {
+  depart('DEPART', 'Départ'),
+  retour('RETOUR', 'Retour');
+
+  const MomentEdl(this.code, this.libelle);
+  final String code;
+  final String libelle;
+
+  static MomentEdl de(String code) => values.firstWhere((m) => m.code == code);
+}
+
+enum Proprete {
+  propre('PROPRE', 'Propre'),
+  correct('CORRECT', 'Correct'),
+  sale('SALE', 'À nettoyer');
+
+  const Proprete(this.code, this.libelle);
+  final String code;
+  final String libelle;
+
+  static Proprete de(String code) => values.firstWhere((p) => p.code == code);
+}
+
+enum Gravite {
+  leger('LEGER', 'Léger'),
+  moyen('MOYEN', 'Moyen'),
+  important('IMPORTANT', 'Important');
+
+  const Gravite(this.code, this.libelle);
+  final String code;
+  final String libelle;
+
+  static Gravite de(String code) => values.firstWhere((g) => g.code == code);
+}
+
+class Dommage {
+  Dommage({required this.zone, this.description, this.gravite = Gravite.leger, this.nouveau = false});
+
+  final String zone;
+  final String? description;
+  final Gravite gravite;
+
+  /// Au retour : absent au départ, donc imputable à la location.
+  final bool nouveau;
+
+  String get libelle => [zone, if (description != null && description!.isNotEmpty) description].join(' · ');
+
+  Dommage copie({bool? nouveau}) =>
+      Dommage(zone: zone, description: description, gravite: gravite, nouveau: nouveau ?? this.nouveau);
+
+  factory Dommage.fromJson(Map<String, dynamic> j) => Dommage(
+    zone: j['zone'] as String,
+    description: j['description'] as String?,
+    gravite: j['gravite'] == null ? Gravite.leger : Gravite.de(j['gravite'] as String),
+    nouveau: j['nouveau'] as bool? ?? false,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'zone': zone,
+    if (description != null && description!.isNotEmpty) 'description': description,
+    'gravite': gravite.code,
+    'nouveau': nouveau,
+  };
+}
+
+class PieceJointe {
+  PieceJointe({required this.id, required this.estPv, required this.nom, required this.taille});
+
+  final int id;
+  final bool estPv;
+  final String nom;
+  final int taille;
+
+  factory PieceJointe.fromJson(Map<String, dynamic> j) => PieceJointe(
+    id: (j['id'] as num).toInt(),
+    estPv: j['type'] == 'PV_PDF',
+    nom: j['nom'] as String,
+    taille: (j['taille'] as num).toInt(),
+  );
+}
+
+class EtatDesLieux {
+  EtatDesLieux({
+    required this.moment,
+    required this.kilometrage,
+    required this.carburant,
+    this.proprete,
+    this.dommages = const [],
+    this.observations,
+    this.realiseLe,
+    this.realisePar,
+    this.pv,
+    this.photos = const [],
+  });
+
+  final MomentEdl moment;
+  final int kilometrage;
+
+  /// Jauge en huitièmes : 0 = vide, 8 = plein.
+  final int carburant;
+  final Proprete? proprete;
+  final List<Dommage> dommages;
+  final String? observations;
+  final DateTime? realiseLe;
+  final String? realisePar;
+  final PieceJointe? pv;
+  final List<PieceJointe> photos;
+
+  factory EtatDesLieux.fromJson(Map<String, dynamic> j) => EtatDesLieux(
+    moment: MomentEdl.de(j['moment'] as String),
+    kilometrage: (j['kilometrage'] as num).toInt(),
+    carburant: (j['carburant'] as num).toInt(),
+    proprete: j['proprete'] == null ? null : Proprete.de(j['proprete'] as String),
+    dommages: ((j['dommages'] as List?) ?? const []).map((d) => Dommage.fromJson(d as Map<String, dynamic>)).toList(),
+    observations: j['observations'] as String?,
+    realiseLe: _date(j['realiseLe']),
+    realisePar: j['realisePar'] as String?,
+    pv: j['pv'] == null ? null : PieceJointe.fromJson(j['pv'] as Map<String, dynamic>),
+    photos: ((j['photos'] as List?) ?? const []).map((p) => PieceJointe.fromJson(p as Map<String, dynamic>)).toList(),
+  );
+}
+
+/// Saisie d'un état des lieux envoyée au départ (et, pour carburant / propreté / dommages, au retour).
+class SaisieEdl {
+  SaisieEdl({
+    required this.kilometrage,
+    required this.carburant,
+    this.proprete,
+    this.dommages = const [],
+    this.observations,
+  });
+
+  final int kilometrage;
+  final int carburant;
+  final Proprete? proprete;
+  final List<Dommage> dommages;
+  final String? observations;
+
+  Map<String, dynamic> toJson() => {
+    'kilometrage': kilometrage,
+    'carburant': carburant,
+    if (proprete != null) 'proprete': proprete!.code,
+    'dommages': dommages.map((d) => d.toJson()).toList(),
+    if (observations != null && observations!.isNotEmpty) 'observations': observations,
+  };
+}
+
+// ---------------------------------------------------------------- Paiement en ligne
+
+enum NatureTransaction {
+  paiement('PAIEMENT', 'Paiement en ligne'),
+  caution('CAUTION', 'Pré-autorisation de caution');
+
+  const NatureTransaction(this.code, this.libelle);
+  final String code;
+  final String libelle;
+
+  static NatureTransaction de(String code) => values.firstWhere((n) => n.code == code);
+}
+
+enum StatutTransaction {
+  enAttente('EN_ATTENTE', 'En attente'),
+  payee('PAYEE', 'Payée'),
+  autorisee('AUTORISEE', 'Autorisée'),
+  capturee('CAPTUREE', 'Retenue'),
+  liberee('LIBEREE', 'Libérée'),
+  expiree('EXPIREE', 'Expirée'),
+  echouee('ECHOUEE', 'Échouée');
+
+  const StatutTransaction(this.code, this.libelle);
+  final String code;
+  final String libelle;
+
+  static StatutTransaction de(String code) => values.firstWhere((s) => s.code == code);
+}
+
+class TransactionEnLigne {
+  TransactionEnLigne({
+    required this.id,
+    required this.nature,
+    required this.statut,
+    required this.montant,
+    this.montantCapture,
+    this.urlPaiement,
+    this.message,
+    this.creeLe,
+  });
+
+  final int id;
+  final NatureTransaction nature;
+  final StatutTransaction statut;
+  final double montant;
+  final double? montantCapture;
+
+  /// Page de paiement du prestataire à ouvrir ; vide si le paiement est déjà confirmé.
+  final String? urlPaiement;
+  final String? message;
+  final DateTime? creeLe;
+
+  factory TransactionEnLigne.fromJson(Map<String, dynamic> j) => TransactionEnLigne(
+    id: (j['id'] as num).toInt(),
+    nature: NatureTransaction.de(j['nature'] as String),
+    statut: StatutTransaction.de(j['statut'] as String),
+    montant: _num(j['montant']),
+    montantCapture: _numOuNull(j['montantCapture']),
+    urlPaiement: j['urlPaiement'] as String?,
+    message: j['message'] as String?,
+    creeLe: _date(j['creeLe']),
+  );
+}
+
+// ---------------------------------------------------------------- Notifications
+
+class NotificationApp {
+  NotificationApp({
+    required this.id,
+    required this.titre,
+    required this.message,
+    required this.lue,
+    required this.creeLe,
+    this.reservationId,
+  });
+
+  final int id;
+  final String titre;
+  final String message;
+  final bool lue;
+  final DateTime creeLe;
+  final int? reservationId;
+
+  factory NotificationApp.fromJson(Map<String, dynamic> j) => NotificationApp(
+    id: (j['id'] as num).toInt(),
+    titre: j['titre'] as String,
+    message: j['message'] as String,
+    lue: j['lue'] as bool,
+    creeLe: DateTime.parse(j['creeLe'] as String),
+    reservationId: (j['reservationId'] as num?)?.toInt(),
   );
 }
 

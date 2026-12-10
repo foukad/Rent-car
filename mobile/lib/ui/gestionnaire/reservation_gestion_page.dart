@@ -5,6 +5,9 @@ import '../../api/session_controller.dart';
 import '../../modeles/modeles.dart';
 import '../commun/format.dart';
 import '../commun/widgets.dart';
+import '../commun/etat_des_lieux.dart';
+import '../commun/paiement.dart';
+import 'depart_page.dart';
 import 'retour_page.dart';
 
 /// Contrat de location : départ, retour, paiements, annulation.
@@ -23,18 +26,18 @@ class _ReservationGestionPageState extends State<ReservationGestionPage> {
   void _recharger() => _cle.currentState?.recharger();
 
   Future<void> _depart(Reservation r) async {
-    if (!await confirmer(
-      context,
-      'Remise des clés',
-      'Enregistrer le départ de ${r.vehicule} pour ${r.client} ?',
-      ok: 'Départ',
-    )) {
-      return;
-    }
+    final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => DepartPage(reservation: r)));
+    if (ok == true) _recharger();
+  }
+
+  /// Lien de paiement Stripe ouvert sur l'appareil de l'agence (le client saisit sa carte).
+  Future<void> _payerEnLigne(Reservation r) async {
+    final api = SessionScope.api(context);
+    TransactionEnLigne? t;
+    if (!await executer(context, () async => t = await api.payerEnLigne(r.id, client: false))) return;
     if (!mounted) return;
-    if (await executer(context, () => SessionScope.api(context).depart(r.id), succes: 'Départ enregistré.')) {
-      _recharger();
-    }
+    await finaliserPaiement(context, t!, client: false);
+    _recharger();
   }
 
   Future<void> _annuler(Reservation r) async {
@@ -98,14 +101,16 @@ class _ReservationGestionPageState extends State<ReservationGestionPage> {
                 if (r.fraisRetard > 0) Ligne('Retard', euros(r.fraisRetard)),
                 if (r.fraisKilometrage > 0) Ligne('Km supplémentaires', euros(r.fraisKilometrage)),
                 if (r.fraisDommages > 0) Ligne('Dommages', euros(r.fraisDommages)),
+                if (r.fraisCarburant > 0) Ligne('Carburant manquant', euros(r.fraisCarburant)),
                 const Divider(),
                 Ligne('Total', euros(r.montantTotal), gras: true),
                 Ligne('Réglé', euros(r.montantRegle)),
                 Ligne('Reste à payer', euros(r.resteAPayer), gras: true),
-                Ligne('Caution prévue', euros(r.caution)),
-                Ligne('Caution détenue', euros(r.cautionDetenue)),
+                if ((r.cautionDetenue ?? 0) > 0) Ligne('Caution encaissée', euros(r.cautionDetenue)),
               ],
             ),
+            SectionEtatsDesLieux(reservation: r, client: false, surModification: _recharger),
+            SectionCaution(reservation: r, client: false, surModification: _recharger),
             Section(
               titre: 'Paiements',
               enfants: [
@@ -134,6 +139,12 @@ class _ReservationGestionPageState extends State<ReservationGestionPage> {
                       onPressed: () => _retour(r),
                       icon: const Icon(Icons.assignment_return),
                       label: const Text('Retour'),
+                    ),
+                  if (r.statut != StatutReservation.annulee && (r.resteAPayer ?? 0) > 0)
+                    OutlinedButton.icon(
+                      onPressed: () => _payerEnLigne(r),
+                      icon: const Icon(Icons.credit_card),
+                      label: const Text('Paiement CB en ligne'),
                     ),
                   if (r.statut != StatutReservation.annulee || (r.cautionDetenue ?? 0) > 0)
                     OutlinedButton.icon(
@@ -184,7 +195,7 @@ class _FormulairePaiementState extends State<_FormulairePaiement> {
     final reste = r.resteAPayer ?? 0;
     _type = switch (r.statut) {
       StatutReservation.reservee => TypePaiement.acompte,
-      StatutReservation.enCours when caution == 0 => TypePaiement.caution,
+      StatutReservation.enCours when caution == 0 && !r.cautionAutorisee => TypePaiement.caution,
       StatutReservation.enCours => TypePaiement.acompte,
       StatutReservation.terminee when reste > 0 => TypePaiement.solde,
       _ => TypePaiement.restitutionCaution,
@@ -198,7 +209,7 @@ class _FormulairePaiementState extends State<_FormulairePaiement> {
       TypePaiement.solde => r.resteAPayer,
       TypePaiement.caution => r.caution,
       TypePaiement.restitutionCaution => r.cautionDetenue,
-      TypePaiement.acompte => null,
+      TypePaiement.acompte || TypePaiement.retenueCaution => null,
     };
     _montant.text = v == null || v == 0 ? '' : v.toStringAsFixed(2).replaceAll('.', ',');
   }
@@ -245,7 +256,7 @@ class _FormulairePaiementState extends State<_FormulairePaiement> {
             DropdownButtonFormField<TypePaiement>(
               initialValue: _type,
               decoration: const InputDecoration(labelText: 'Type'),
-              items: [for (final t in TypePaiement.values) DropdownMenuItem(value: t, child: Text(t.libelle))],
+              items: [for (final t in TypePaiement.saisissables) DropdownMenuItem(value: t, child: Text(t.libelle))],
               onChanged: (t) => setState(() {
                 _type = t!;
                 _proposerMontant();

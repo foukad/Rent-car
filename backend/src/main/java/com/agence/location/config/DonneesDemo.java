@@ -4,9 +4,12 @@ import com.agence.location.domain.*;
 import com.agence.location.repository.ClientRepository;
 import com.agence.location.repository.VehiculeRepository;
 import com.agence.location.securite.AuthService;
+import com.agence.location.service.DommageSaisi;
+import com.agence.location.service.EtatDesLieuxSaisi;
 import com.agence.location.service.NouveauPaiement;
 import com.agence.location.service.NouvelleReservation;
 import com.agence.location.service.ReservationService;
+import com.agence.location.service.paiement.PaiementEnLigneService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationRunner;
@@ -16,6 +19,7 @@ import org.springframework.context.annotation.Profile;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 /** Jeu de données de démonstration, chargé uniquement avec le profil « dev ». */
 @Configuration
@@ -26,7 +30,8 @@ public class DonneesDemo {
 
     @Bean
     ApplicationRunner chargerDonneesDemo(VehiculeRepository vehicules, ClientRepository clients,
-                                         ReservationService reservations, AuthService comptes) {
+                                         ReservationService reservations, AuthService comptes,
+                                         PaiementEnLigneService paiements) {
         return args -> {
             if (vehicules.count() > 0) return;
 
@@ -51,8 +56,14 @@ public class DonneesDemo {
 
             LocalDate j = LocalDate.now();
             Reservation enCours = reservations.reserver(new NouvelleReservation(marie.getId(), clio.getId(), j, j.plusDays(3), "Location week-end"));
-            reservations.demarrer(enCours.getId());
-            reservations.enregistrerPaiement(enCours.getId(), new NouveauPaiement(new BigDecimal("800"), ModePaiement.CARTE, TypePaiement.CAUTION, "Empreinte CB"));
+            reservations.demarrer(enCours.getId(), new EtatDesLieuxSaisi(clio.getKilometrage(), 8, Proprete.PROPRE,
+                    List.of(new DommageSaisi("Pare-chocs arrière", "Rayure de 5 cm", GraviteDommage.LEGER, false)),
+                    "Véhicule propre, plein fait."), "gestionnaire@agence.fr");
+            if ("simulation".equals(paiements.codePrestataire())) {
+                paiements.preautoriserCaution(enCours.getId());
+            } else {
+                reservations.enregistrerPaiement(enCours.getId(), new NouveauPaiement(new BigDecimal("800"), ModePaiement.CARTE, TypePaiement.CAUTION, "Empreinte CB"));
+            }
             reservations.enregistrerPaiement(enCours.getId(), new NouveauPaiement(new BigDecimal("50"), ModePaiement.CARTE, TypePaiement.ACOMPTE, null));
 
             reservations.reserver(new NouvelleReservation(karim.getId(), kangoo.getId(), j.plusDays(2), j.plusDays(4), "Déménagement"));

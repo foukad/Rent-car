@@ -4,6 +4,7 @@ import com.agence.location.domain.*;
 import com.agence.location.repository.ClientRepository;
 import com.agence.location.repository.ReservationRepository;
 import com.agence.location.repository.VehiculeRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,17 +27,23 @@ public class ReservationService {
     private final VehiculeRepository vehiculeRepository;
     private final ClientRepository clientRepository;
     private final TarifService tarifService;
+    private final EtatDesLieuxService etatDesLieuxService;
+    private final ApplicationEventPublisher evenements;
     private final Clock clock;
 
     public ReservationService(ReservationRepository reservationRepository,
                               VehiculeRepository vehiculeRepository,
                               ClientRepository clientRepository,
                               TarifService tarifService,
+                              EtatDesLieuxService etatDesLieuxService,
+                              ApplicationEventPublisher evenements,
                               Clock clock) {
         this.reservationRepository = reservationRepository;
         this.vehiculeRepository = vehiculeRepository;
         this.clientRepository = clientRepository;
         this.tarifService = tarifService;
+        this.etatDesLieuxService = etatDesLieuxService;
+        this.evenements = evenements;
         this.clock = clock;
     }
 
@@ -88,12 +95,24 @@ public class ReservationService {
         r.setCreeLe(LocalDateTime.now(clock));
         r = reservationRepository.saveAndFlush(r);
         r.setReference("LOC-%d-%05d".formatted(r.getDateDebut().getYear(), r.getId()));
+        evenements.publishEvent(new EvenementReservation(r.getId(), EvenementReservation.Type.CREEE));
         return r;
     }
 
-    /** Remise des clés : la réservation devient un contrat en cours. */
+    /** Remise des clés sans état des lieux détaillé (le kilométrage connu du véhicule est repris). */
     @Transactional
     public Reservation demarrer(Long id) {
+        return demarrer(id, null, null);
+    }
+
+    /**
+     * Remise des clés : la réservation devient un contrat en cours.
+     *
+     * @param edl     état des lieux de départ (facultatif)
+     * @param auteur  email de la personne de l'agence qui le réalise
+     */
+    @Transactional
+    public Reservation demarrer(Long id, EtatDesLieuxSaisi edl, String auteur) {
         Reservation r = obtenir(id);
         if (r.getStatut() != StatutReservation.RESERVEE) {
             throw new RegleMetierException("Seule une réservation au statut « Réservée » peut démarrer (statut actuel : "
@@ -108,16 +127,33 @@ public class ReservationService {
             throw new RegleMetierException("Le véhicule n'est pas disponible au départ (statut : "
                     + v.getStatut().getLibelle() + ").");
         }
+        int kmDepart = v.getKilometrage();
+        if (edl != null) {
+            if (edl.kilometrage() < v.getKilometrage()) {
+                throw new RegleMetierException("Le kilométrage relevé (" + edl.kilometrage()
+                        + ") est inférieur au dernier kilométrage connu du véhicule (" + v.getKilometrage() + ").");
+            }
+            kmDepart = edl.kilometrage();
+            etatDesLieuxService.enregistrer(r, MomentEtatDesLieux.DEPART, kmDepart, edl.carburant(), edl.proprete(),
+                    edl.dommages(), edl.observations(), auteur);
+            v.setKilometrage(kmDepart);
+        }
         r.setStatut(StatutReservation.EN_COURS);
-        r.setKmDepart(v.getKilometrage());
+        r.setKmDepart(kmDepart);
         r.setDateDepart(LocalDateTime.now(clock));
         v.setStatut(StatutVehicule.LOUE);
+        evenements.publishEvent(new EvenementReservation(r.getId(), EvenementReservation.Type.DEMARREE));
         return r;
     }
 
-    /** Retour du véhicule : calcul des frais et clôture du contrat. */
     @Transactional
     public Reservation cloturer(Long id, RetourVehicule cmd) {
+        return cloturer(id, cmd, null);
+    }
+
+    /** Retour du véhicule : état des lieux de retour, calcul des frais et clôture du contrat. */
+    @Transactional
+    public Reservation cloturer(Long id, RetourVehicule cmd, String auteur) {
         Reservation r = obtenir(id);
         if (r.getStatut() != StatutReservation.EN_COURS) {
             throw new RegleMetierException("Seule une location en cours peut être clôturée.");
@@ -138,11 +174,18 @@ public class ReservationService {
         r.setFraisKilometrage(tarifService.fraisKilometrage(kmParcourus, r.getDateDebut(), r.getDateFin(), dateRetour));
         r.setFraisDommages(cmd.fraisDommages() != null ? cmd.fraisDommages() : BigDecimal.ZERO);
         r.setEtatRetour(cmd.etatRetour());
+        if (cmd.carburant() != null) {
+            etatDesLieuxService.enregistrer(r, MomentEtatDesLieux.RETOUR, cmd.kmRetour(), cmd.carburant(), cmd.proprete(),
+                    cmd.dommages(), cmd.etatRetour(), auteur);
+            Integer carburantDepart = r.etatDesLieux(MomentEtatDesLieux.DEPART).map(EtatDesLieux::getCarburant).orElse(null);
+            r.setFraisCarburant(etatDesLieuxService.fraisCarburant(carburantDepart, cmd.carburant()));
+        }
         r.setStatut(StatutReservation.TERMINEE);
 
         Vehicule v = r.getVehicule();
         v.setKilometrage(cmd.kmRetour());
         v.setStatut(cmd.mettreEnMaintenance() ? StatutVehicule.MAINTENANCE : StatutVehicule.DISPONIBLE);
+        evenements.publishEvent(new EvenementReservation(r.getId(), EvenementReservation.Type.CLOTUREE));
         return r;
     }
 
@@ -153,12 +196,16 @@ public class ReservationService {
             throw new RegleMetierException("Seule une réservation non démarrée peut être annulée.");
         }
         r.setStatut(StatutReservation.ANNULEE);
+        evenements.publishEvent(new EvenementReservation(r.getId(), EvenementReservation.Type.ANNULEE));
         return r;
     }
 
     @Transactional
     public Paiement enregistrerPaiement(Long reservationId, NouveauPaiement cmd) {
         Reservation r = obtenir(reservationId);
+        if (cmd.type() == TypePaiement.RETENUE_CAUTION) {
+            throw new RegleMetierException("La retenue sur caution se fait en régularisant la pré-autorisation bancaire.");
+        }
         if (r.getStatut() == StatutReservation.ANNULEE && cmd.type() != TypePaiement.RESTITUTION_CAUTION) {
             throw new RegleMetierException("Impossible d'encaisser sur une réservation annulée.");
         }
@@ -176,6 +223,9 @@ public class ReservationService {
         p.setDate(LocalDateTime.now(clock));
         r.ajouterPaiement(p);
         reservationRepository.flush();
+        if (cmd.type().regleLaLocation()) {
+            evenements.publishEvent(new EvenementReservation(r.getId(), EvenementReservation.Type.PAIEMENT_RECU, cmd.montant()));
+        }
         return p;
     }
 

@@ -19,6 +19,7 @@
 
     <properties>
         <java.version>21</java.version>
+        <stripe.version>34.2.0</stripe.version>
     </properties>
 
     <dependencies>
@@ -46,6 +47,17 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
+        <!-- Notifications par email (SMTP configuré par spring.mail.*) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+        <!-- Paiement en ligne et pré-autorisation de caution (Stripe, mode test par défaut) -->
+        <dependency>
+            <groupId>com.stripe</groupId>
+            <artifactId>stripe-java</artifactId>
+            <version>${stripe.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

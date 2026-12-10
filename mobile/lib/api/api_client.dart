@@ -28,17 +28,32 @@ class ApiClient {
 
   Future<dynamic> put(String chemin, Object corps) => _envoyer('PUT', chemin, corps: corps);
 
-  Future<dynamic> _envoyer(String methode, String chemin, {Map<String, String>? params, Object? corps}) async {
-    final uri = Uri.parse('${modeDemo ? 'https://demo.local' : _baseUrl}$chemin').replace(queryParameters: params);
-    final requete = http.Request(methode, uri)
-      ..headers['Accept'] = 'application/json'
+  Future<dynamic> delete(String chemin) => _envoyer('DELETE', chemin);
+
+  /// Envoi d'un fichier (PV en PDF, photo) en multipart/form-data, champ « fichier ».
+  Future<dynamic> envoyerFichier(String chemin, List<int> octets, String nomFichier) {
+    final requete = http.MultipartRequest('POST', _uri(chemin))
+      ..files.add(http.MultipartFile.fromBytes('fichier', octets, filename: nomFichier));
+    return _executer(requete, delai: const Duration(seconds: 60));
+  }
+
+  Uri _uri(String chemin, [Map<String, String>? params]) =>
+      Uri.parse('${modeDemo ? 'https://demo.local' : _baseUrl}$chemin').replace(queryParameters: params);
+
+  Future<dynamic> _envoyer(String methode, String chemin, {Map<String, String>? params, Object? corps}) {
+    final requete = http.Request(methode, _uri(chemin, params))
       ..headers['Content-Type'] = 'application/json; charset=utf-8';
-    if (jeton != null) requete.headers['Authorization'] = 'Bearer $jeton';
     if (corps != null) requete.body = jsonEncode(corps);
+    return _executer(requete);
+  }
+
+  Future<dynamic> _executer(http.BaseRequest requete, {Duration delai = const Duration(seconds: 15)}) async {
+    requete.headers['Accept'] = 'application/json';
+    if (jeton != null) requete.headers['Authorization'] = 'Bearer $jeton';
 
     final http.Response reponse;
     try {
-      reponse = await http.Response.fromStream(await _http.send(requete).timeout(const Duration(seconds: 15)));
+      reponse = await http.Response.fromStream(await _http.send(requete).timeout(delai));
     } on TimeoutException {
       throw ApiException(0, 'Le serveur ne répond pas ($_baseUrl).');
     } catch (_) {

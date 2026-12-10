@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/session_controller.dart';
 import '../../modeles/modeles.dart';
 import '../commun/format.dart';
+import '../commun/notifications_page.dart';
 import '../commun/widgets.dart';
+import 'depart_page.dart';
 import 'reservation_gestion_page.dart';
 
 class TableauDeBordPage extends StatelessWidget {
@@ -15,7 +17,14 @@ class TableauDeBordPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tableau de bord'),
-        actions: [BoutonDeconnexion(onDeconnexion: session.deconnecter)],
+        actions: [
+          BoutonNotifications(
+            client: false,
+            ouvrirReservation: (context, id) =>
+                Navigator.push(context, MaterialPageRoute(builder: (_) => ReservationGestionPage(id: id))),
+          ),
+          BoutonDeconnexion(onDeconnexion: session.deconnecter),
+        ],
       ),
       body: Chargement<TableauDeBord>(
         charger: session.api.tableauDeBord,
@@ -63,12 +72,11 @@ class TableauDeBordPage extends StatelessWidget {
                 reservations: t.departsDuJour,
                 action: (r) => FilledButton.tonal(
                   onPressed: () async {
-                    final ok = await executer(
+                    final ok = await Navigator.push<bool>(
                       context,
-                      () => session.api.depart(r.id),
-                      succes: 'Départ enregistré : ${r.vehicule}',
+                      MaterialPageRoute(builder: (_) => DepartPage(reservation: r)),
                     );
-                    if (ok) recharger();
+                    if (ok == true) recharger();
                   },
                   child: const Text('Départ'),
                 ),

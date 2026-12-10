@@ -45,11 +45,16 @@
                 <dt>Frais de retard</dt><dd th:text="${#numbers.formatDecimal(r.fraisRetard, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
                 <dt>Km supplémentaires</dt><dd th:text="${#numbers.formatDecimal(r.fraisKilometrage, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
                 <dt>Dommages</dt><dd th:text="${#numbers.formatDecimal(r.fraisDommages, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
+                <dt>Carburant manquant</dt><dd th:text="${#numbers.formatDecimal(r.fraisCarburant, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
                 <dt class="total">Total</dt><dd class="total" th:text="${#numbers.formatDecimal(r.montantTotal, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
                 <dt>Déjà réglé</dt><dd th:text="${#numbers.formatDecimal(r.montantRegle, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
                 <dt>Reste à payer</dt><dd th:text="${#numbers.formatDecimal(r.resteAPayer, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
                 <dt>Caution demandée</dt><dd th:text="${#numbers.formatDecimal(r.caution, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
                 <dt>Caution détenue</dt><dd th:text="${#numbers.formatDecimal(r.cautionDetenue, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
+                <th:block th:if="${r.cautionEnLigne.present}">
+                    <dt>Empreinte bancaire</dt>
+                    <dd th:text="${r.cautionEnLigne.get().statut.libelle} + ' · ' + ${#numbers.formatDecimal(r.cautionEnLigne.get().montant, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'"></dd>
+                </th:block>
             </dl>
         </section>
     </div>
@@ -83,6 +88,39 @@
                 <button class="btn" type="submit">Enregistrer le retour</button>
             </div>
         </form>
+    </section>
+
+    <section class="carte" th:unless="${#lists.isEmpty(r.etatsDesLieux)}">
+        <h2>États des lieux</h2>
+        <div class="table-wrap">
+            <table>
+                <tr><th>Moment</th><th>Date</th><th class="num">Km</th><th>Carburant</th><th>Propreté</th><th>Dommages</th><th>PV / photos</th></tr>
+                <tr th:each="e : ${r.etatsDesLieux}">
+                    <td th:text="${e.moment.libelle}"></td>
+                    <td th:text="${#temporals.format(e.realiseLe, 'dd/MM/yyyy HH:mm')}"></td>
+                    <td class="num" th:text="${e.kilometrage}"></td>
+                    <td th:text="${e.carburant} + '/8'"></td>
+                    <td th:text="${e.proprete != null ? e.proprete.libelle : '—'}"></td>
+                    <td>
+                        <span th:if="${#lists.isEmpty(e.dommages)}">Aucun</span>
+                        <div th:each="d : ${e.dommages}">
+                            <span th:text="${d.zone} + ' (' + ${d.gravite.libelle} + ')' + (${d.description} != null ? ' : ' + ${d.description} : '')"></span>
+                            <span class="badge retard" th:if="${d.nouveau}">nouveau</span>
+                        </div>
+                    </td>
+                    <td>
+                        <div th:each="p : ${e.pieces}">
+                            <a th:href="@{/reservations/{id}/pieces/{pid}(id=${r.id},pid=${p.id})}" target="_blank" th:text="${p.nomOrigine}"></a>
+                        </div>
+                        <form th:action="@{/reservations/{id}/etats-des-lieux/{m}/pv(id=${r.id},m=${e.moment})}" method="post"
+                              enctype="multipart/form-data" style="margin-top: 6px">
+                            <input type="file" name="fichier" accept="application/pdf" required>
+                            <button class="btn secondaire" type="submit">Déposer le PV (PDF)</button>
+                        </form>
+                    </td>
+                </tr>
+            </table>
+        </div>
     </section>
 
     <section class="carte">

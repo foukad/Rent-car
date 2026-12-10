@@ -88,10 +88,23 @@ lib/
 └── ui/
     ├── auth/                   Connexion, création de compte
     ├── client/                 Recherche, confirmation, mes réservations, profil
-    ├── gestionnaire/           Tableau de bord, réservations, contrat, retour, flotte
-    └── commun/                 Formats (€, dates), pastilles de statut, chargement avec « tirer pour rafraîchir »
+    ├── gestionnaire/           Tableau de bord, réservations, contrat, départ et retour (états des lieux), flotte
+    └── commun/                 Formats, pastilles, chargement ; états des lieux (saisie, PV, photos),
+                                paiement CB et caution (Stripe Checkout), notifications
 ```
 
 Pas de framework d'état externe : un `ChangeNotifier` (la session) exposé par un `InheritedNotifier`,
 et des `FutureBuilder` pour les écrans. Les règles de gestion restent côté serveur ; l'application
 affiche les messages d'erreur renvoyés par l'API (dates en conflit, permis trop récent…).
+
+## États des lieux, paiement et notifications
+
+- **Gestionnaire** : le bouton « Départ » ouvre l'état des lieux (compteur, jauge, propreté, dommages) avant la
+  remise des clés. Le retour reprend les dommages du départ ; on marque ceux qui sont nouveaux. Depuis le contrat :
+  déposer le PV signé (PDF, `file_picker`), ajouter des photos (appareil photo ou galerie, `image_picker`),
+  pré-autoriser puis régulariser la caution (retenue proposée = reste à payer), encaisser par CB en ligne.
+- **Client** : payer le reste par carte, pré-autoriser sa caution (à partir de la veille du départ), consulter les
+  états des lieux et le PV, notifications (cloche dans « Mes réservations »).
+- Le paiement s'ouvre dans le navigateur (`url_launcher`) sur la page Stripe ; au retour, « J'ai terminé » relit le
+  résultat. Avec le prestataire simulé du backend ou la démo, il est accepté immédiatement.
+- iOS : `NSCameraUsageDescription` et `NSPhotoLibraryUsageDescription` sont déclarés dans `Info.plist`.

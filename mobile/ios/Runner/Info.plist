@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Photographier le véhicule lors des états des lieux.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Joindre des photos du véhicule aux états des lieux.</string>
 	<!-- Autorise HTTP vers le backend en développement (réseau local). Passez en HTTPS en production. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
