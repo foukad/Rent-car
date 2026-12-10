@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/session_controller.dart';
 import '../../modeles/modeles.dart';
+import '../commun/etat_des_lieux.dart';
 import '../commun/format.dart';
+import '../commun/paiement.dart';
 import '../commun/widgets.dart';
 
 /// Détail d'une réservation du client, avec annulation tant que le véhicule n'est pas parti.
@@ -38,6 +40,21 @@ class _ReservationClientPageState extends State<ReservationClientPage> {
       _modifie = true;
       _cle.currentState?.recharger();
     }
+  }
+
+  Future<void> _payer(Reservation r) async {
+    final api = SessionScope.api(context);
+    TransactionEnLigne? t;
+    if (!await executer(context, () async => t = await api.payerEnLigne(r.id, client: true))) return;
+    if (!mounted) return;
+    await finaliserPaiement(context, t!, client: true);
+    _modifie = true;
+    _cle.currentState?.recharger();
+  }
+
+  void _recharger() {
+    _modifie = true;
+    _cle.currentState?.recharger();
   }
 
   @override
@@ -79,13 +96,24 @@ class _ReservationClientPageState extends State<ReservationClientPage> {
                   if (r.fraisRetard > 0) Ligne('Frais de retard', euros(r.fraisRetard)),
                   if (r.fraisKilometrage > 0) Ligne('Kilomètres supplémentaires', euros(r.fraisKilometrage)),
                   if (r.fraisDommages > 0) Ligne('Dommages', euros(r.fraisDommages)),
+                  if (r.fraisCarburant > 0) Ligne('Carburant manquant', euros(r.fraisCarburant)),
                   const Divider(),
                   Ligne('Total', euros(r.montantTotal), gras: true),
                   Ligne('Déjà réglé', euros(r.montantRegle)),
                   Ligne('Reste à payer', euros(r.resteAPayer), gras: true),
-                  Ligne('Caution', euros(r.caution)),
+                  if (r.statut != StatutReservation.annulee && (r.resteAPayer ?? 0) > 0) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      onPressed: () => _payer(r),
+                      icon: const Icon(Icons.credit_card),
+                      label: Text('Payer ${euros(r.resteAPayer)} par carte'),
+                    ),
+                  ],
                 ],
               ),
+              if (r.statut != StatutReservation.annulee || r.statutCaution != null)
+                SectionCaution(reservation: r, client: true, surModification: _recharger),
+              SectionEtatsDesLieux(reservation: r, client: true),
               if (r.paiements.isNotEmpty)
                 Section(
                   titre: 'Paiements',

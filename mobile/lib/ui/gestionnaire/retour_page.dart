@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/session_controller.dart';
 import '../../modeles/modeles.dart';
+import '../commun/etat_des_lieux.dart';
 import '../commun/format.dart';
 import '../commun/widgets.dart';
 
@@ -19,16 +20,23 @@ class RetourPage extends StatefulWidget {
 class _RetourPageState extends State<RetourPage> {
   final _form = GlobalKey<FormState>();
   final _km = TextEditingController();
-  final _dommages = TextEditingController(text: '0');
+  final _fraisDommages = TextEditingController(text: '0');
   final _etat = TextEditingController();
   DateTime _date = Calendrier.aujourdhui();
   bool _maintenance = false;
   bool _envoi = false;
+  // État des lieux de retour, pré-rempli avec celui du départ (dommages existants = non nouveaux).
+  late int _carburant = widget.reservation.etatDesLieux(MomentEdl.depart)?.carburant ?? 8;
+  late Proprete? _proprete = Proprete.propre;
+  late List<Dommage> _dommages = [
+    for (final d in widget.reservation.etatDesLieux(MomentEdl.depart)?.dommages ?? const <Dommage>[])
+      d.copie(nouveau: false),
+  ];
 
   @override
   void dispose() {
     _km.dispose();
-    _dommages.dispose();
+    _fraisDommages.dispose();
     _etat.dispose();
     super.dispose();
   }
@@ -44,9 +52,12 @@ class _RetourPageState extends State<RetourPage> {
         r.id,
         kmRetour: int.parse(_km.text),
         dateRetour: _date,
-        fraisDommages: double.tryParse(_dommages.text.replaceAll(',', '.')) ?? 0,
+        fraisDommages: double.tryParse(_fraisDommages.text.replaceAll(',', '.')) ?? 0,
         etatRetour: _etat.text.trim(),
         mettreEnMaintenance: _maintenance,
+        carburant: _carburant,
+        proprete: _proprete,
+        dommages: _dommages,
       );
     });
     if (!mounted) return;
@@ -64,9 +75,16 @@ class _RetourPageState extends State<RetourPage> {
             if (c.fraisRetard > 0) Ligne('Retard', euros(c.fraisRetard)),
             if (c.fraisKilometrage > 0) Ligne('Km supplémentaires', euros(c.fraisKilometrage)),
             if (c.fraisDommages > 0) Ligne('Dommages', euros(c.fraisDommages)),
+            if (c.fraisCarburant > 0) Ligne('Carburant manquant', euros(c.fraisCarburant)),
             Ligne('Total', euros(c.montantTotal), gras: true),
             Ligne('Reste à payer', euros(c.resteAPayer), gras: true),
-            Ligne('Caution à restituer', euros(c.cautionDetenue)),
+            if (c.cautionAutorisee) ...[
+              Ligne('Empreinte de caution', euros(c.cautionPreautorisee)),
+              Ligne('Retenue proposée', euros(c.retenueCautionProposee), gras: true),
+              const SizedBox(height: 8),
+              const Text('Régularisez la caution depuis le contrat (retenue ou libération).'),
+            ] else if ((c.cautionDetenue ?? 0) > 0)
+              Ligne('Caution à restituer', euros(c.cautionDetenue)),
           ],
         ),
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
@@ -116,9 +134,29 @@ class _RetourPageState extends State<RetourPage> {
                 child: Text(date(_date)),
               ),
             ),
+            const SizedBox(height: 16),
+            Text('État des lieux de retour', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SaisieEdlChamps(
+              auRetour: true,
+              carburant: _carburant,
+              proprete: _proprete,
+              dommages: _dommages,
+              surCarburant: (v) => setState(() => _carburant = v),
+              surProprete: (v) => setState(() => _proprete = v),
+              surDommages: (v) => setState(() => _dommages = v),
+            ),
+            if (_dommages.any((d) => d.nouveau))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Nouveaux dommages : indiquez leur coût ci-dessous (il pourra être retenu sur la caution).',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
             const SizedBox(height: 14),
             TextFormField(
-              controller: _dommages,
+              controller: _fraisDommages,
               decoration: const InputDecoration(labelText: 'Frais de dommages', suffixText: '€'),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
@@ -128,7 +166,7 @@ class _RetourPageState extends State<RetourPage> {
               controller: _etat,
               maxLines: 3,
               maxLength: 1000,
-              decoration: const InputDecoration(labelText: 'État du véhicule (rayures, propreté, carburant…)'),
+              decoration: const InputDecoration(labelText: 'Observations'),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

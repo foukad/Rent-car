@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Une réservation devient un contrat de location au départ du véhicule
@@ -66,6 +67,14 @@ public class Reservation {
     @Column(precision = 10, scale = 2)
     private BigDecimal fraisDommages = BigDecimal.ZERO;
 
+    /** Carburant (ou charge) manquant au retour par rapport au départ. */
+    @Column(precision = 10, scale = 2)
+    private BigDecimal fraisCarburant = BigDecimal.ZERO;
+
+    /** Le rappel « départ demain » a déjà été envoyé au client. */
+    @Column(nullable = false)
+    private boolean rappelEnvoye;
+
     @Column(length = 1000)
     private String etatRetour;
 
@@ -79,6 +88,14 @@ public class Reservation {
     @OrderBy("date ASC")
     private List<Paiement> paiements = new ArrayList<>();
 
+    @OneToMany(mappedBy = "reservation", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("moment ASC")
+    private List<EtatDesLieux> etatsDesLieux = new ArrayList<>();
+
+    @OneToMany(mappedBy = "reservation")
+    @OrderBy("creeLe ASC")
+    private List<TransactionEnLigne> transactions = new ArrayList<>();
+
     @Version
     private Long version;
 
@@ -86,7 +103,8 @@ public class Reservation {
         return montantPrevu
                 .add(nz(fraisRetard))
                 .add(nz(fraisKilometrage))
-                .add(nz(fraisDommages));
+                .add(nz(fraisDommages))
+                .add(nz(fraisCarburant));
     }
 
     public BigDecimal getMontantRegle() {
@@ -116,6 +134,36 @@ public class Reservation {
 
     public boolean isEnRetard() {
         return statut == StatutReservation.EN_COURS && LocalDate.now().isAfter(dateFin);
+    }
+
+    public Optional<EtatDesLieux> etatDesLieux(MomentEtatDesLieux moment) {
+        return etatsDesLieux.stream().filter(e -> e.getMoment() == moment).findFirst();
+    }
+
+    public void ajouterEtatDesLieux(EtatDesLieux edl) {
+        edl.setReservation(this);
+        etatsDesLieux.add(edl);
+    }
+
+    /** Pré-autorisation de caution en cours de validité ou la plus récente. */
+    public Optional<TransactionEnLigne> getCautionEnLigne() {
+        return transactions.stream()
+                .filter(t -> t.getNature() == NatureTransaction.CAUTION && t.getStatut() != StatutTransaction.ECHOUEE)
+                .reduce((a, b) -> b);
+    }
+
+    /** Montant actuellement bloqué sur la carte du client (0 si aucune empreinte active). */
+    public BigDecimal getCautionPreautorisee() {
+        return getCautionEnLigne()
+                .filter(t -> t.getStatut() == StatutTransaction.AUTORISEE)
+                .map(TransactionEnLigne::getMontant)
+                .orElse(BigDecimal.ZERO);
+    }
+
+    /** Retenue suggérée sur l'empreinte au retour : le reste à payer, dans la limite du montant bloqué. */
+    public BigDecimal getRetenueCautionProposee() {
+        if (statut != StatutReservation.TERMINEE) return BigDecimal.ZERO;
+        return getResteAPayer().min(getCautionPreautorisee());
     }
 
     public void ajouterPaiement(Paiement paiement) {
@@ -159,6 +207,12 @@ public class Reservation {
     public void setFraisKilometrage(BigDecimal fraisKilometrage) { this.fraisKilometrage = fraisKilometrage; }
     public BigDecimal getFraisDommages() { return fraisDommages; }
     public void setFraisDommages(BigDecimal fraisDommages) { this.fraisDommages = fraisDommages; }
+    public BigDecimal getFraisCarburant() { return fraisCarburant; }
+    public void setFraisCarburant(BigDecimal fraisCarburant) { this.fraisCarburant = fraisCarburant; }
+    public boolean isRappelEnvoye() { return rappelEnvoye; }
+    public void setRappelEnvoye(boolean rappelEnvoye) { this.rappelEnvoye = rappelEnvoye; }
+    public List<EtatDesLieux> getEtatsDesLieux() { return etatsDesLieux; }
+    public List<TransactionEnLigne> getTransactions() { return transactions; }
     public String getEtatRetour() { return etatRetour; }
     public void setEtatRetour(String etatRetour) { this.etatRetour = etatRetour; }
     public String getNotes() { return notes; }
