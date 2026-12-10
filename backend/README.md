@@ -12,7 +12,9 @@ flotte, clients, réservations, contrats (départ / retour), paiements et tablea
 ```
 
 Puis ouvrir <http://localhost:8080> et se connecter avec `gestionnaire@agence.fr` / `gestion123`. Le profil `dev` (par défaut) utilise une base H2 en mémoire
-et charge un jeu de démonstration (7 véhicules, 3 clients, 3 réservations).
+et charge un jeu de démonstration (7 véhicules, 3 clients, 3 réservations) depuis
+[`src/main/resources/donnees-demo.json`](src/main/resources/donnees-demo.json) : dates relatives à aujourd'hui,
+autre fichier possible avec `--location.demo.fichier=file:mes-donnees.json`.
 Console H2 : <http://localhost:8080/h2-console> (JDBC URL `jdbc:h2:mem:location`, utilisateur `sa`).
 
 ### Avec PostgreSQL
