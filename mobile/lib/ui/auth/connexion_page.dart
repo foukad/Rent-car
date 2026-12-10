@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/api_exception.dart';
 import '../../api/session_controller.dart';
+import '../../config.dart';
 import 'inscription_page.dart';
 
 class ConnexionPage extends StatefulWidget {
@@ -39,6 +40,12 @@ class _ConnexionPageState extends State<ConnexionPage> {
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
+  }
+
+  void _demo(String email, String motDePasse) {
+    _email.text = email;
+    _motDePasse.text = motDePasse;
+    _connecter();
   }
 
   @override
@@ -109,6 +116,37 @@ class _ConnexionPageState extends State<ConnexionPage> {
                             Navigator.push(context, MaterialPageRoute(builder: (_) => const InscriptionPage())),
                         child: const Text('Nouveau client ? Créer un compte'),
                       ),
+                      if (modeDemo) ...[
+                        const SizedBox(height: 16),
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text('Version de démonstration', style: theme.textTheme.titleSmall),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Données simulées, remises à zéro au rechargement de la page.',
+                                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.person_outline),
+                                  label: const Text('Essayer en client'),
+                                  onPressed: _envoi ? null : () => _demo('marie.martin@example.com', 'client123'),
+                                ),
+                                const SizedBox(height: 8),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                                  label: const Text('Essayer en gestionnaire'),
+                                  onPressed: _envoi ? null : () => _demo('gestionnaire@agence.fr', 'gestion123'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

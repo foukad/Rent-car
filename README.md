@@ -18,6 +18,11 @@ Comptes de démo : `gestionnaire@agence.fr` / `gestion123` · `marie.martin@exam
 
 Détails dans [backend/README.md](backend/README.md) et [mobile/README.md](mobile/README.md).
 
+## Démo en ligne
+
+https://foukad.github.io/Rent-car/ : l'application Flutter en version web avec des données simulées
+(boutons « Essayer en client » / « Essayer en gestionnaire »). Voir [mobile/README.md](mobile/README.md#version-web-de-démonstration-github-pages).
+
 ## Captures
 
 | Client | Gestionnaire |
