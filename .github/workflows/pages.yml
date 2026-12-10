@@ -1,0 +1,51 @@
+# Publie l'application Flutter (version web, mode démo) sur GitHub Pages.
+# Réglage requis une fois : Settings > Pages > Build and deployment > Source = "GitHub Actions".
+name: Publier sur GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['mobile/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # API_URL=demo : backend simulé dans le navigateur (GitHub Pages ne sert que du statique).
+      # Pour viser un vrai backend Spring Boot hébergé ailleurs, remplacer "demo" par son URL https.
+      - run: >-
+          flutter build web --release
+          --base-href "/${{ github.event.repository.name }}/"
+          --dart-define=API_URL=demo
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: mobile/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v4

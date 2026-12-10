@@ -5,12 +5,13 @@ import 'package:http/http.dart' as http;
 
 import '../config.dart';
 import 'api_exception.dart';
+import 'demo_backend.dart';
 
 /// Client HTTP minimal : ajoute le jeton, encode le JSON et traduit les erreurs.
 class ApiClient {
   ApiClient({http.Client? http, String? baseUrl}) : _http = http ?? _creerClient(), _baseUrl = baseUrl ?? apiUrl;
 
-  static http.Client _creerClient() => http.Client();
+  static http.Client _creerClient() => modeDemo ? creerClientDemo() : http.Client();
 
   final http.Client _http;
   final String _baseUrl;
@@ -28,7 +29,7 @@ class ApiClient {
   Future<dynamic> put(String chemin, Object corps) => _envoyer('PUT', chemin, corps: corps);
 
   Future<dynamic> _envoyer(String methode, String chemin, {Map<String, String>? params, Object? corps}) async {
-    final uri = Uri.parse('$_baseUrl$chemin').replace(queryParameters: params);
+    final uri = Uri.parse('${modeDemo ? 'https://demo.local' : _baseUrl}$chemin').replace(queryParameters: params);
     final requete = http.Request(methode, uri)
       ..headers['Accept'] = 'application/json'
       ..headers['Content-Type'] = 'application/json; charset=utf-8';

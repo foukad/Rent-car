@@ -37,6 +37,25 @@ Comptes de démonstration (profil `dev` du backend) :
 | Client | `marie.martin@example.com` | `client123` |
 | Client | `karim.benali@example.com` | `client123` |
 
+## Version web de démonstration (GitHub Pages)
+
+`--dart-define=API_URL=demo` remplace le backend par un backend simulé dans le navigateur
+(`lib/api/demo_backend.dart` : mêmes endpoints, mêmes JSON, mêmes règles tarifaires). L'écran de
+connexion affiche alors deux boutons « Essayer en client » / « Essayer en gestionnaire ». Les
+données repartent de zéro à chaque rechargement.
+
+```bash
+flutter run -d chrome --dart-define=API_URL=demo
+```
+
+Le workflow `.github/workflows/pages.yml` la publie à chaque push sur `main` touchant `mobile/`,
+à l'adresse `https://<compte>.github.io/<dépôt>/`. Réglage à faire une fois dans le dépôt :
+**Settings › Pages › Build and deployment › Source = GitHub Actions**.
+
+GitHub Pages ne sert que des fichiers statiques : le backend Spring Boot doit être hébergé
+ailleurs (Render, Railway, Fly.io…) pour une vraie version en ligne ; il suffit alors de remplacer
+`demo` par son URL `https://…` dans le workflow (et d'autoriser l'origine `github.io` en CORS).
+
 ## Construire
 
 ```bash
