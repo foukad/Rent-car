@@ -51,6 +51,8 @@ public class SecuriteConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/connexion", "/api/auth/inscription").permitAll()
+                        // Webhook du prestataire de paiement : public, authentifié par sa signature
+                        .requestMatchers(HttpMethod.POST, "/api/paiements/webhook").permitAll()
                         // Catalogue consultable avant de créer un compte
                         .requestMatchers(HttpMethod.GET, "/api/vehicules/disponibles").permitAll()
                         .requestMatchers("/api/moi/**").hasRole("CLIENT")
@@ -65,6 +67,9 @@ public class SecuriteConfig {
     SecurityFilterChain backOffice(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/css/**", "/favicon.ico", "/error", "/h2-console/**").permitAll()
+                        // Page de fin de paiement, et PV/photos via un lien signé temporaire
+                        .requestMatchers("/paiement-termine.html").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/fichiers/**").permitAll()
                         .anyRequest().hasRole("GESTIONNAIRE"))
                 .formLogin(Customizer.withDefaults())
                 .logout(Customizer.withDefaults())

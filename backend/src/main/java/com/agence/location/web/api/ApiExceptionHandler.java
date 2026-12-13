@@ -3,6 +3,8 @@ package com.agence.location.web.api;
 import com.agence.location.securite.IdentifiantsInvalidesException;
 import com.agence.location.service.RegleMetierException;
 import com.agence.location.service.RessourceIntrouvableException;
+import com.agence.location.service.paiement.PaiementException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -42,6 +44,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail integrite(DataIntegrityViolationException e) {
         return probleme(HttpStatus.CONFLICT, "Donnée en conflit", "Une contrainte d'unicité ou d'intégrité a été violée.");
+    }
+
+    @ExceptionHandler(PaiementException.class)
+    public ProblemDetail paiement(PaiementException e) {
+        return probleme(HttpStatus.BAD_GATEWAY, "Paiement impossible", e.getMessage());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail tropGros(MaxUploadSizeExceededException e) {
+        return probleme(HttpStatus.CONTENT_TOO_LARGE, "Fichier trop volumineux", "Le fichier dépasse la taille autorisée (10 Mo).");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

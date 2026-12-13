@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/session_controller.dart';
 import '../../modeles/modeles.dart';
 import '../commun/format.dart';
+import '../commun/notifications_page.dart';
 import '../commun/widgets.dart';
 import 'reservation_client_page.dart';
 
@@ -13,7 +14,16 @@ class MesReservationsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = SessionScope.api(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes réservations')),
+      appBar: AppBar(
+        title: const Text('Mes réservations'),
+        actions: [
+          BoutonNotifications(
+            client: true,
+            ouvrirReservation: (context, id) =>
+                Navigator.push(context, MaterialPageRoute(builder: (_) => ReservationClientPage(id: id))),
+          ),
+        ],
+      ),
       body: Chargement<List<Reservation>>(
         charger: api.mesReservations,
         vide: 'Vous n\'avez pas encore de réservation.',

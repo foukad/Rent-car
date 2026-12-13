@@ -58,8 +58,13 @@ class LocationApi {
 
   Future<Reservation> reservation(int id) async => Reservation.fromJson(await _client.get('/api/reservations/$id'));
 
-  Future<Reservation> depart(int id) async => Reservation.fromJson(await _client.post('/api/reservations/$id/depart'));
+  Future<Vehicule> vehicule(int id) async => Vehicule.fromJson(await _client.get('/api/vehicules/$id'));
 
+  /// Remise des clés avec l'état des lieux de départ.
+  Future<Reservation> depart(int id, SaisieEdl edl) async =>
+      Reservation.fromJson(await _client.post('/api/reservations/$id/depart', edl.toJson()));
+
+  /// Retour du véhicule avec l'état des lieux de retour (carburant, propreté, dommages).
   Future<Reservation> retour(
     int id, {
     required int kmRetour,
@@ -67,6 +72,9 @@ class LocationApi {
     double fraisDommages = 0,
     String? etatRetour,
     bool mettreEnMaintenance = false,
+    int? carburant,
+    Proprete? proprete,
+    List<Dommage> dommages = const [],
   }) async => Reservation.fromJson(
     await _client.post('/api/reservations/$id/retour', {
       'kmRetour': kmRetour,
@@ -74,8 +82,84 @@ class LocationApi {
       'fraisDommages': fraisDommages,
       'etatRetour': etatRetour,
       'mettreEnMaintenance': mettreEnMaintenance,
+      'carburant': ?carburant,
+      if (proprete != null) 'proprete': proprete.code,
+      'dommages': dommages.map((d) => d.toJson()).toList(),
     }),
   );
+
+  // ---- États des lieux : PV signé (PDF) et photos ----
+
+  Future<void> deposerPv(int reservationId, MomentEdl moment, List<int> octets, String nom) =>
+      _client.envoyerFichier('/api/reservations/$reservationId/etats-des-lieux/${moment.code}/pv', octets, nom);
+
+  Future<void> ajouterPhoto(int reservationId, MomentEdl moment, List<int> octets, String nom) =>
+      _client.envoyerFichier('/api/reservations/$reservationId/etats-des-lieux/${moment.code}/photos', octets, nom);
+
+  Future<void> supprimerPiece(int reservationId, int pieceId) =>
+      _client.delete('/api/reservations/$reservationId/etats-des-lieux/pieces/$pieceId');
+
+  /// Lien temporaire (10 min) vers un PV ou une photo ; `null` dans la démo hors ligne.
+  Future<String?> lienPiece(int reservationId, int pieceId, {required bool client}) async {
+    final chemin = client
+        ? '/api/moi/reservations/$reservationId/pieces/$pieceId/lien'
+        : '/api/reservations/$reservationId/etats-des-lieux/pieces/$pieceId/lien';
+    return ((await _client.get(chemin)) as Map<String, dynamic>)['url'] as String?;
+  }
+
+  // ---- Paiement en ligne et caution (empreinte bancaire) ----
+
+  Future<TransactionEnLigne> payerEnLigne(int reservationId, {required bool client, double? montant}) async =>
+      TransactionEnLigne.fromJson(
+        await _client.post(
+          client
+              ? '/api/moi/reservations/$reservationId/paiement-en-ligne'
+              : '/api/reservations/$reservationId/paiement-en-ligne',
+          client || montant == null ? null : {'montant': montant},
+        ),
+      );
+
+  Future<TransactionEnLigne> preautoriserCaution(int reservationId, {required bool client}) async =>
+      TransactionEnLigne.fromJson(
+        await _client.post(
+          client
+              ? '/api/moi/reservations/$reservationId/caution/preautorisation'
+              : '/api/reservations/$reservationId/caution/preautorisation',
+        ),
+      );
+
+  /// Débite `retenue` sur l'empreinte (le reste est libéré) ; 0 libère toute la caution.
+  Future<TransactionEnLigne> regulariserCaution(int reservationId, double retenue) async => TransactionEnLigne.fromJson(
+    await _client.post('/api/reservations/$reservationId/caution/regularisation', {'retenue': retenue}),
+  );
+
+  Future<TransactionEnLigne> actualiserTransaction(int transactionId, {required bool client}) async =>
+      TransactionEnLigne.fromJson(
+        await _client.post(
+          client
+              ? '/api/moi/transactions/$transactionId/actualisation'
+              : '/api/transactions/$transactionId/actualisation',
+        ),
+      );
+
+  // ---- Notifications ----
+
+  Future<List<NotificationApp>> notifications({required bool client}) async =>
+      ((await _client.get(client ? '/api/moi/notifications' : '/api/notifications')) as List)
+          .map((n) => NotificationApp.fromJson(n as Map<String, dynamic>))
+          .toList();
+
+  Future<int> notificationsNonLues({required bool client}) async =>
+      (((await _client.get(client ? '/api/moi/notifications/non-lues' : '/api/notifications/non-lues'))
+                  as Map<String, dynamic>)['nonLues']
+              as num)
+          .toInt();
+
+  Future<void> marquerNotificationLue(int id, {required bool client}) =>
+      _client.post(client ? '/api/moi/notifications/$id/lue' : '/api/notifications/$id/lue');
+
+  Future<void> toutMarquerLu({required bool client}) =>
+      _client.post(client ? '/api/moi/notifications/lues' : '/api/notifications/lues');
 
   Future<Reservation> annuler(int id) async =>
       Reservation.fromJson(await _client.post('/api/reservations/$id/annulation'));

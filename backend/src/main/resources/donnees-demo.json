@@ -1,0 +1,34 @@
+{
+  "vehicules": [
+    {"immatriculation": "AB-123-CD", "marque": "Renault", "modele": "Clio V", "type": "VOITURE", "carburant": "ESSENCE", "places": 5, "kilometrage": 23450, "tarifJournalier": 39.00, "caution": 800},
+    {"immatriculation": "EF-456-GH", "marque": "Peugeot", "modele": "208", "type": "VOITURE", "carburant": "DIESEL", "places": 5, "kilometrage": 41200, "tarifJournalier": 42.00, "caution": 800},
+    {"immatriculation": "IJ-789-KL", "marque": "Tesla", "modele": "Model 3", "type": "VOITURE", "carburant": "ELECTRIQUE", "places": 5, "kilometrage": 12800, "tarifJournalier": 89.00, "caution": 1500},
+    {"immatriculation": "MN-012-OP", "marque": "Toyota", "modele": "Yaris Hybride", "type": "VOITURE", "carburant": "HYBRIDE", "places": 5, "kilometrage": 8300, "tarifJournalier": 45.00, "caution": 800},
+    {"immatriculation": "QR-345-ST", "marque": "Renault", "modele": "Kangoo Van", "type": "UTILITAIRE", "carburant": "DIESEL", "places": 2, "volumeM3": 3.3, "kilometrage": 56900, "tarifJournalier": 49.00, "caution": 1000},
+    {"immatriculation": "UV-678-WX", "marque": "Renault", "modele": "Master L2H2", "type": "UTILITAIRE", "carburant": "DIESEL", "places": 3, "volumeM3": 10.8, "kilometrage": 88150, "tarifJournalier": 79.00, "caution": 1200},
+    {"immatriculation": "YZ-901-AB", "marque": "Fiat", "modele": "Ducato 12 m³", "type": "UTILITAIRE", "carburant": "DIESEL", "places": 3, "volumeM3": 12.0, "kilometrage": 102400, "tarifJournalier": 85.00, "caution": 1200, "statut": "MAINTENANCE"}
+  ],
+  "clients": [
+    {"nom": "Martin", "prenom": "Marie", "email": "marie.martin@example.com", "telephone": "06 12 34 56 78", "numeroPermis": "12AB34567", "datePermis": "2012-06-15"},
+    {"nom": "Benali", "prenom": "Karim", "email": "karim.benali@example.com", "telephone": "06 98 76 54 32", "numeroPermis": "15CD89012", "datePermis": "2016-03-02"},
+    {"nom": "Dubois", "prenom": "Léa", "email": "lea.dubois@example.com", "telephone": "07 11 22 33 44", "numeroPermis": "24EF34567", "permisDepuisMois": 6}
+  ],
+  "comptes": [
+    {"email": "gestionnaire@agence.fr", "motDePasse": "gestion123", "role": "GESTIONNAIRE"},
+    {"email": "marie.martin@example.com", "motDePasse": "client123", "role": "CLIENT", "client": "marie.martin@example.com"},
+    {"email": "karim.benali@example.com", "motDePasse": "client123", "role": "CLIENT", "client": "karim.benali@example.com"}
+  ],
+  "reservations": [
+    {
+      "client": "marie.martin@example.com", "vehicule": "AB-123-CD", "debutDansJours": 0, "jours": 3, "notes": "Location week-end",
+      "depart": {
+        "carburant": 8, "proprete": "PROPRE", "observations": "Véhicule propre, plein fait.",
+        "dommages": [{"zone": "Pare-chocs arrière", "description": "Rayure de 5 cm", "gravite": "LEGER"}]
+      },
+      "preautoriserCaution": true,
+      "paiements": [{"montant": 50, "mode": "CARTE", "type": "ACOMPTE"}]
+    },
+    {"client": "karim.benali@example.com", "vehicule": "QR-345-ST", "debutDansJours": 2, "jours": 2, "notes": "Déménagement"},
+    {"client": "karim.benali@example.com", "vehicule": "EF-456-GH", "debutDansJours": 10, "jours": 7}
+  ]
+}

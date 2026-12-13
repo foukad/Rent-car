@@ -7,6 +7,8 @@ import com.agence.location.web.api.Dtos.ReservationDto;
 import com.agence.location.web.api.Dtos.ReservationResumeDto;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -41,16 +43,18 @@ public class ReservationApiController {
         return ReservationDto.de(reservationService.reserver(cmd));
     }
 
-    /** Remise des clés au client. */
+    /** Remise des clés au client, avec l'état des lieux de départ (corps facultatif). */
     @PostMapping("/{id}/depart")
-    public ReservationDto demarrer(@PathVariable Long id) {
-        return ReservationDto.de(reservationService.demarrer(id));
+    public ReservationDto demarrer(@PathVariable Long id, @Valid @RequestBody(required = false) EtatDesLieuxSaisi edl,
+                                   @AuthenticationPrincipal Jwt jwt) {
+        return ReservationDto.de(reservationService.demarrer(id, edl, jwt.getSubject()));
     }
 
-    /** Retour du véhicule et calcul des frais. */
+    /** Retour du véhicule, état des lieux de retour et calcul des frais. */
     @PostMapping("/{id}/retour")
-    public ReservationDto cloturer(@PathVariable Long id, @Valid @RequestBody RetourVehicule cmd) {
-        return ReservationDto.de(reservationService.cloturer(id, cmd));
+    public ReservationDto cloturer(@PathVariable Long id, @Valid @RequestBody RetourVehicule cmd,
+                                   @AuthenticationPrincipal Jwt jwt) {
+        return ReservationDto.de(reservationService.cloturer(id, cmd, jwt.getSubject()));
     }
 
     @PostMapping("/{id}/annulation")

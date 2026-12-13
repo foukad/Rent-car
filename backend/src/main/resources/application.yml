@@ -8,6 +8,20 @@ spring:
     open-in-view: true
   thymeleaf:
     cache: false
+  servlet:
+    multipart:
+      # PV d'état des lieux (PDF) et photos prises au téléphone
+      max-file-size: 10MB
+      max-request-size: 12MB
+  # Serveur SMTP pour les notifications par email (activer aussi location.notifications.email-actif)
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
 
 server:
   port: ${PORT:8080}
@@ -22,6 +36,30 @@ location:
   majoration-retard: 1.5
   annees-permis-voiture: 1
   annees-permis-utilitaire: 2
+  etat-des-lieux:
+    # Facturé par huitième de réservoir (ou de batterie) manquant au retour
+    prix-huitieme-carburant: 15.00
+  fichiers:
+    # PV et photos des états des lieux (à monter sur un volume persistant en production)
+    repertoire: ${FICHIERS_DIR:donnees/fichiers}
+    photos-max: 20
+  paiement:
+    # simulation : tout paiement est accepté sans carte (dev / démo) · stripe : Stripe Checkout
+    prestataire: ${PAIEMENT_PRESTATAIRE:simulation}
+    devise: eur
+    # Page affichée après le paiement chez le prestataire
+    url-retour: ${PAIEMENT_URL_RETOUR:http://localhost:8080/paiement-termine.html}
+    # Une empreinte bancaire expire au bout de 7 jours : on ne la prend pas trop tôt
+    preautorisation-jours-avant: 1
+    stripe:
+      cle-secrete: ${STRIPE_SECRET_KEY:}
+      secret-webhook: ${STRIPE_WEBHOOK_SECRET:}
+  notifications:
+    email-actif: ${NOTIFICATIONS_EMAIL:false}
+    expediteur: ${NOTIFICATIONS_EXPEDITEUR:Location Véhicules <no-reply@agence.fr>}
+    email-agence: ${NOTIFICATIONS_EMAIL_AGENCE:}
+    # Rappel « votre location commence demain » (cron Spring : s m h j M jS)
+    cron-rappel: "0 0 9 * * *"
   securite:
     # Clé HMAC (≥ 32 caractères) qui signe les jetons de l'application mobile. À changer en production !
     jwt-secret: ${JWT_SECRET:changez-moi-cle-de-developpement-de-32-caracteres-minimum}

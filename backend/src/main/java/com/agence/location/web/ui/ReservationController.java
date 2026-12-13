@@ -10,6 +10,10 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -20,9 +24,11 @@ public class ReservationController {
     private final ReservationService reservationService;
     private final VehiculeService vehiculeService;
     private final ClientService clientService;
+    private final EtatDesLieuxService etatDesLieuxService;
 
     public ReservationController(ReservationService reservationService, VehiculeService vehiculeService,
-                                 ClientService clientService) {
+                                 ClientService clientService, EtatDesLieuxService etatDesLieuxService) {
+        this.etatDesLieuxService = etatDesLieuxService;
         this.reservationService = reservationService;
         this.vehiculeService = vehiculeService;
         this.clientService = clientService;
@@ -87,7 +93,7 @@ public class ReservationController {
         Reservation r = reservationService.obtenir(id);
         model.addAttribute("r", r);
         model.addAttribute("modes", ModePaiement.values());
-        model.addAttribute("typesPaiement", TypePaiement.values());
+        model.addAttribute("typesPaiement", TypePaiement.saisissables());
         model.addAttribute("aujourdhui", LocalDate.now());
         return "reservations/fiche";
     }
@@ -120,6 +126,19 @@ public class ReservationController {
             return "redirect:/reservations/" + id;
         }
         return action(id, redirect, () -> reservationService.enregistrerPaiement(id, cmd), "Paiement enregistré.");
+    }
+
+    /** Dépôt du PV d'état des lieux signé (PDF) depuis le back-office. */
+    @PostMapping("/{id}/etats-des-lieux/{moment}/pv")
+    public String deposerPv(@PathVariable Long id, @PathVariable MomentEtatDesLieux moment,
+                            @RequestParam("fichier") MultipartFile fichier, RedirectAttributes redirect) {
+        return action(id, redirect, () -> {
+            try {
+                etatDesLieuxService.ajouterPiece(id, moment, TypePieceJointe.PV_PDF, fichier.getOriginalFilename(), fichier.getBytes());
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }, "PV d'état des lieux enregistré.");
     }
 
     private String action(Long id, RedirectAttributes redirect, Runnable operation, String messageSucces) {

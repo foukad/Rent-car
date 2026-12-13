@@ -4,89 +4,167 @@ import com.agence.location.domain.*;
 import com.agence.location.repository.ClientRepository;
 import com.agence.location.repository.VehiculeRepository;
 import com.agence.location.securite.AuthService;
+import com.agence.location.service.DommageSaisi;
+import com.agence.location.service.EtatDesLieuxSaisi;
 import com.agence.location.service.NouveauPaiement;
 import com.agence.location.service.NouvelleReservation;
 import com.agence.location.service.ReservationService;
+import com.agence.location.service.paiement.PaiementEnLigneService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.io.Resource;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
-/** Jeu de données de démonstration, chargé uniquement avec le profil « dev ». */
+/**
+ * Jeu de données de démonstration, chargé uniquement avec le profil « dev » depuis
+ * {@code donnees-demo.json} (modifiable sans recompiler via {@code location.demo.fichier}).
+ * Les dates des réservations sont relatives à aujourd'hui pour que la démo reste à jour.
+ */
 @Configuration
 @Profile("dev")
 public class DonneesDemo {
 
     private static final Logger log = LoggerFactory.getLogger(DonneesDemo.class);
 
+    // ---- Format du fichier JSON ----
+
+    record JeuDeDonnees(List<VehiculeDemo> vehicules, List<ClientDemo> clients, List<CompteDemo> comptes,
+                        List<ReservationDemo> reservations) {
+    }
+
+    record VehiculeDemo(String immatriculation, String marque, String modele, TypeVehicule type, Carburant carburant,
+                        Integer places, BigDecimal volumeM3, Integer kilometrage, BigDecimal tarifJournalier,
+                        BigDecimal caution, StatutVehicule statut) {
+    }
+
+    /** @param permisDepuisMois alternative à {@code datePermis} : permis obtenu il y a N mois */
+    record ClientDemo(String nom, String prenom, String email, String telephone, String numeroPermis,
+                      LocalDate datePermis, Integer permisDepuisMois) {
+    }
+
+    /** @param client email de la fiche client rattachée (comptes CLIENT) */
+    record CompteDemo(String email, String motDePasse, Role role, String client) {
+    }
+
+    /** @param depart état des lieux de départ : la réservation est alors démarrée (kilométrage du véhicule par défaut) */
+    record ReservationDemo(String client, String vehicule, Integer debutDansJours, Integer jours, String notes,
+                           DepartDemo depart, Boolean preautoriserCaution, List<NouveauPaiement> paiements) {
+    }
+
+    record DepartDemo(Integer kilometrage, Integer carburant, Proprete proprete, List<DommageSaisi> dommages,
+                      String observations) {
+    }
+
+    // ---- Chargement ----
+
     @Bean
     ApplicationRunner chargerDonneesDemo(VehiculeRepository vehicules, ClientRepository clients,
-                                         ReservationService reservations, AuthService comptes) {
+                                         ReservationService reservations, AuthService comptes,
+                                         PaiementEnLigneService paiements, JsonMapper json, Clock clock,
+                                         @Value("${location.demo.fichier:classpath:donnees-demo.json}") Resource fichier) {
         return args -> {
             if (vehicules.count() > 0) return;
+            JeuDeDonnees jeu = lire(json, fichier);
+            LocalDate aujourdhui = LocalDate.now(clock);
 
-            Vehicule clio = vehicules.save(vehicule("AB-123-CD", "Renault", "Clio V", TypeVehicule.VOITURE, Carburant.ESSENCE, 5, null, 23_450, "39.00", "800"));
-            Vehicule c208 = vehicules.save(vehicule("EF-456-GH", "Peugeot", "208", TypeVehicule.VOITURE, Carburant.DIESEL, 5, null, 41_200, "42.00", "800"));
-            vehicules.save(vehicule("IJ-789-KL", "Tesla", "Model 3", TypeVehicule.VOITURE, Carburant.ELECTRIQUE, 5, null, 12_800, "89.00", "1500"));
-            vehicules.save(vehicule("MN-012-OP", "Toyota", "Yaris Hybride", TypeVehicule.VOITURE, Carburant.HYBRIDE, 5, null, 8_300, "45.00", "800"));
-            Vehicule kangoo = vehicules.save(vehicule("QR-345-ST", "Renault", "Kangoo Van", TypeVehicule.UTILITAIRE, Carburant.DIESEL, 2, "3.3", 56_900, "49.00", "1000"));
-            vehicules.save(vehicule("UV-678-WX", "Renault", "Master L2H2", TypeVehicule.UTILITAIRE, Carburant.DIESEL, 3, "10.8", 88_150, "79.00", "1200"));
-            Vehicule ducato = vehicule("YZ-901-AB", "Fiat", "Ducato 12 m³", TypeVehicule.UTILITAIRE, Carburant.DIESEL, 3, "12.0", 102_400, "85.00", "1200");
-            ducato.setStatut(StatutVehicule.MAINTENANCE);
-            vehicules.save(ducato);
+            Map<String, Vehicule> parImmat = new HashMap<>();
+            for (VehiculeDemo d : jeu.vehicules()) {
+                parImmat.put(d.immatriculation(), vehicules.save(vehicule(d)));
+            }
 
-            Client marie = clients.save(client("Martin", "Marie", "marie.martin@example.com", "06 12 34 56 78", "12AB34567", LocalDate.of(2012, 6, 15)));
-            Client karim = clients.save(client("Benali", "Karim", "karim.benali@example.com", "06 98 76 54 32", "15CD89012", LocalDate.of(2016, 3, 2)));
-            clients.save(client("Dubois", "Léa", "lea.dubois@example.com", "07 11 22 33 44", "24EF34567", LocalDate.now().minusMonths(6)));
+            Map<String, Client> parEmail = new HashMap<>();
+            for (ClientDemo d : jeu.clients()) {
+                parEmail.put(d.email(), clients.save(client(d, aujourdhui)));
+            }
 
-            // Comptes de démonstration (applications mobiles et back-office)
-            comptes.creerCompte("gestionnaire@agence.fr", "gestion123", Role.GESTIONNAIRE, null);
-            comptes.creerCompte(marie.getEmail(), "client123", Role.CLIENT, marie);
-            comptes.creerCompte(karim.getEmail(), "client123", Role.CLIENT, karim);
+            for (CompteDemo c : jeu.comptes()) {
+                comptes.creerCompte(c.email(), c.motDePasse(), c.role(), c.client() == null ? null : trouver(parEmail, c.client()));
+            }
 
-            LocalDate j = LocalDate.now();
-            Reservation enCours = reservations.reserver(new NouvelleReservation(marie.getId(), clio.getId(), j, j.plusDays(3), "Location week-end"));
-            reservations.demarrer(enCours.getId());
-            reservations.enregistrerPaiement(enCours.getId(), new NouveauPaiement(new BigDecimal("800"), ModePaiement.CARTE, TypePaiement.CAUTION, "Empreinte CB"));
-            reservations.enregistrerPaiement(enCours.getId(), new NouveauPaiement(new BigDecimal("50"), ModePaiement.CARTE, TypePaiement.ACOMPTE, null));
+            for (ReservationDemo d : jeu.reservations()) {
+                Client client = trouver(parEmail, d.client());
+                Vehicule vehicule = trouver(parImmat, d.vehicule());
+                LocalDate debut = aujourdhui.plusDays(d.debutDansJours() == null ? 0 : d.debutDansJours());
+                Reservation r = reservations.reserver(new NouvelleReservation(client.getId(), vehicule.getId(),
+                        debut, debut.plusDays(d.jours() == null ? 1 : d.jours()), d.notes()));
 
-            reservations.reserver(new NouvelleReservation(karim.getId(), kangoo.getId(), j.plusDays(2), j.plusDays(4), "Déménagement"));
-            reservations.reserver(new NouvelleReservation(karim.getId(), c208.getId(), j.plusDays(10), j.plusDays(17), null));
+                if (d.depart() != null) {
+                    DepartDemo dep = d.depart();
+                    reservations.demarrer(r.getId(), new EtatDesLieuxSaisi(
+                            dep.kilometrage() != null ? dep.kilometrage() : vehicule.getKilometrage(),
+                            dep.carburant() != null ? dep.carburant() : EtatDesLieux.CARBURANT_PLEIN,
+                            dep.proprete(), dep.dommages(), dep.observations()), "gestionnaire@agence.fr");
+                }
+                if (Boolean.TRUE.equals(d.preautoriserCaution())) {
+                    if ("simulation".equals(paiements.codePrestataire())) {
+                        paiements.preautoriserCaution(r.getId());
+                    } else {
+                        // Avec un vrai prestataire, on n'ouvre pas d'empreinte au démarrage : caution notée comme encaissée.
+                        reservations.enregistrerPaiement(r.getId(), new NouveauPaiement(r.getCaution(),
+                                ModePaiement.CARTE, TypePaiement.CAUTION, "Empreinte CB"));
+                    }
+                }
+                if (d.paiements() != null) {
+                    d.paiements().forEach(p -> reservations.enregistrerPaiement(r.getId(), p));
+                }
+            }
 
-            log.info("Données de démonstration chargées : {} véhicules, {} clients.", vehicules.count(), clients.count());
+            log.info("Données de démonstration chargées depuis {} : {} véhicules, {} clients, {} réservations.",
+                    fichier.getFilename(), vehicules.count(), clients.count(), jeu.reservations().size());
             log.info("Comptes de démo : gestionnaire@agence.fr / gestion123 · marie.martin@example.com / client123");
         };
     }
 
-    private static Vehicule vehicule(String immat, String marque, String modele, TypeVehicule type, Carburant carburant,
-                                     int places, String volume, int km, String tarif, String caution) {
+    static JeuDeDonnees lire(JsonMapper json, Resource fichier) throws IOException {
+        try (InputStream in = fichier.getInputStream()) {
+            return json.readValue(in, JeuDeDonnees.class);
+        }
+    }
+
+    private static <T> T trouver(Map<String, T> index, String cle) {
+        T valeur = index.get(cle);
+        if (valeur == null) throw new IllegalStateException("donnees-demo.json : référence inconnue « " + cle + " »");
+        return valeur;
+    }
+
+    private static Vehicule vehicule(VehiculeDemo d) {
         Vehicule v = new Vehicule();
-        v.setImmatriculation(immat);
-        v.setMarque(marque);
-        v.setModele(modele);
-        v.setType(type);
-        v.setCarburant(carburant);
-        v.setPlaces(places);
-        v.setVolumeM3(volume == null ? null : new BigDecimal(volume));
-        v.setKilometrage(km);
-        v.setTarifJournalier(new BigDecimal(tarif));
-        v.setCaution(new BigDecimal(caution));
+        v.setImmatriculation(d.immatriculation());
+        v.setMarque(d.marque());
+        v.setModele(d.modele());
+        v.setType(d.type());
+        v.setCarburant(d.carburant());
+        v.setPlaces(d.places());
+        v.setVolumeM3(d.volumeM3());
+        v.setKilometrage(d.kilometrage());
+        v.setTarifJournalier(d.tarifJournalier());
+        v.setCaution(d.caution());
+        if (d.statut() != null) v.setStatut(d.statut());
         return v;
     }
 
-    private static Client client(String nom, String prenom, String email, String tel, String permis, LocalDate datePermis) {
+    private static Client client(ClientDemo d, LocalDate aujourdhui) {
         Client c = new Client();
-        c.setNom(nom);
-        c.setPrenom(prenom);
-        c.setEmail(email);
-        c.setTelephone(tel);
-        c.setNumeroPermis(permis);
-        c.setDatePermis(datePermis);
+        c.setNom(d.nom());
+        c.setPrenom(d.prenom());
+        c.setEmail(d.email());
+        c.setTelephone(d.telephone());
+        c.setNumeroPermis(d.numeroPermis());
+        c.setDatePermis(d.datePermis() != null ? d.datePermis() : aujourdhui.minusMonths(d.permisDepuisMois()));
         return c;
     }
 }

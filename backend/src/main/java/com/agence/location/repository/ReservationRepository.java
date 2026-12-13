@@ -57,4 +57,12 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     boolean existsByVehiculeId(Long vehiculeId);
 
     boolean existsByClientId(Long clientId);
+
+    /** Réservations qui démarrent le jour donné et dont le client n'a pas encore reçu de rappel. */
+    @Query("""
+            select r from Reservation r join fetch r.client join fetch r.vehicule
+            where r.statut = com.agence.location.domain.StatutReservation.RESERVEE
+              and r.dateDebut = :jour and r.rappelEnvoye = false
+            """)
+    List<Reservation> aRappeler(@Param("jour") LocalDate jour);
 }
